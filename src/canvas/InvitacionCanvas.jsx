@@ -7,7 +7,6 @@ import {
   Grid,
   Share2,
   Upload,
-  Link2,
   Check,
   Copy,
   ChevronDown,
@@ -32,21 +31,7 @@ function getDefaultWebUrl(configuredUrl) {
   return window.location.origin;
 }
 
-function drawRoundedRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
-  ctx.closePath();
-}
-
-function wrapLines(ctx, text, maxWidth, maxLines = 6) {
+function wrapLines(ctx, text, maxWidth, maxLines = 5) {
   const words = (text || '').trim().split(/\s+/).filter(Boolean);
   const lines = [];
   let line = '';
@@ -82,49 +67,25 @@ function drawGuideOverlay(ctx) {
   const { width: W, height: H, zones } = INVITACION_LAYOUT;
   ctx.save();
 
-  ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
-  ctx.fillRect(0, zones.safeTop.y, W, zones.safeTop.h);
-  ctx.fillRect(0, zones.safeBottom.y, W, zones.safeBottom.h);
-
-  ctx.strokeStyle = '#fb7185';
-  ctx.lineWidth = 3;
-  ctx.setLineDash([14, 10]);
-  ctx.beginPath();
-  ctx.moveTo(0, zones.safeTop.h);
-  ctx.lineTo(W, zones.safeTop.h);
-  ctx.moveTo(0, zones.safeBottom.y);
-  ctx.lineTo(W, zones.safeBottom.y);
-  ctx.stroke();
-
-  ctx.fillStyle = '#fecdd3';
-  ctx.font = 'bold 22px Montserrat, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText(zones.safeTop.label, W / 2, 78);
-  ctx.fillText(zones.safeBottom.label, W / 2, zones.safeBottom.y + 84);
-
-  const drawBox = (z, strokeColor, fillColor) => {
-    ctx.fillStyle = fillColor;
+  const drawBox = (z, color, fill) => {
+    ctx.fillStyle = fill;
     ctx.fillRect(z.x, z.y, z.w, z.h);
-    ctx.strokeStyle = strokeColor;
+    ctx.strokeStyle = color;
     ctx.lineWidth = 3;
     ctx.setLineDash([12, 8]);
     ctx.strokeRect(z.x, z.y, z.w, z.h);
-
     ctx.setLineDash([]);
-    ctx.fillStyle = strokeColor;
-    ctx.font = 'bold 19px Montserrat, sans-serif';
+    ctx.fillStyle = color;
+    ctx.font = 'bold 18px Montserrat, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(z.label + ' [' + z.w + '×' + z.h + ']', z.x + 12, z.y + 26);
+    ctx.fillText(z.label, z.x + 10, z.y - 8);
   };
 
-  drawBox(zones.arte, '#2dd4bf', 'rgba(45, 212, 191, 0.10)');
-  drawBox(zones.titulo, '#facc15', 'rgba(250, 204, 21, 0.10)');
-  drawBox(zones.invitado, '#38bdf8', 'rgba(56, 189, 248, 0.12)');
-  drawBox(zones.mensaje, '#f472b6', 'rgba(244, 114, 182, 0.10)');
-  drawBox(zones.pasaje, '#a78bfa', 'rgba(167, 139, 250, 0.12)');
-  drawBox(zones.pie, '#4ade80', 'rgba(74, 222, 128, 0.10)');
+  drawBox(zones.cintaNombre, '#38bdf8', 'rgba(56, 189, 248, 0.14)');
+  drawBox(zones.mensaje, '#f472b6', 'rgba(244, 114, 182, 0.12)');
+  drawBox(zones.pasaje, '#fde047', 'rgba(253, 224, 71, 0.12)');
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
   ctx.lineWidth = 2;
   ctx.setLineDash([8, 12]);
   ctx.beginPath();
@@ -177,46 +138,21 @@ export default function InvitacionCanvas({ data }) {
   const [pasajeIdx, setPasajeIdx] = useState(() => pickRandomIndex(PASAJES_FE.length));
   const [mensaje, setMensaje] = useState(() => MENSAJES_INVITACION[msgIdx]);
   const [pasaje, setPasaje] = useState(() => PASAJES_FE[pasajeIdx]);
-  const [fechaTexto, setFechaTexto] = useState(
-    '05 AL 09 DE ENERO ' + data.anioFestividad + ' • ' + (data.ciudad || 'Huánuco - Perú')
-  );
-  const [webUrl, setWebUrl] = useState(() => getDefaultWebUrl(data.media?.invitacionWebUrl));
 
-  // Opciones visuales sincronizadas con el Panel Admin (y ajustables en vivo)
-  const [usarFondoImagen, setUsarFondoImagen] = useState(true);
+  // Herramientas opcionales de prueba local / guía (plegadas por defecto)
   const [fondoTemporal, setFondoTemporal] = useState('');
-  const [mostrarEscudo, setMostrarEscudo] = useState(
-    () => data.media?.invitacionMostrarEscudo !== false
-  );
-  const [mostrarCajas, setMostrarCajas] = useState(
-    () => data.media?.invitacionMostrarCajas !== false
-  );
   const [mostrarGuia, setMostrarGuia] = useState(false);
   const [verCalibracion, setVerCalibracion] = useState(false);
+
   const [waPreviewIdx, setWaPreviewIdx] = useState(() =>
     pickRandomIndex(PLANTILLAS_WHATSAPP.length)
   );
   const [copiado, setCopiado] = useState(false);
   const [aviso, setAviso] = useState('');
 
-  useEffect(() => {
-    if (data.media?.invitacionWebUrl) {
-      setWebUrl(data.media.invitacionWebUrl);
-    }
-    setMostrarEscudo(data.media?.invitacionMostrarEscudo !== false);
-    setMostrarCajas(data.media?.invitacionMostrarCajas !== false);
-  }, [
-    data.media?.invitacionWebUrl,
-    data.media?.invitacionMostrarEscudo,
-    data.media?.invitacionMostrarCajas,
-  ]);
-
   const modeloActual = modelos[modeloIdx] || modelos[0];
   const fondoActivo = fondoTemporal || modeloActual.url;
-
-  const displayHost = useMemo(() => {
-    return (webUrl || '').replace(/^https?:\/\//i, '').replace(/\/$/, '');
-  }, [webUrl]);
+  const webUrlOficial = getDefaultWebUrl(data.media?.invitacionWebUrl);
 
   const mensajeWhatsappActual = useMemo(() => {
     const fn = PLANTILLAS_WHATSAPP[waPreviewIdx] || PLANTILLAS_WHATSAPP[0];
@@ -227,11 +163,10 @@ export default function InvitacionCanvas({ data }) {
       mensaje,
       pasajeTexto: pasaje.texto,
       pasajeRef: pasaje.ref,
-      fecha: fechaTexto,
       local: data.localInstitucional || 'Jr. Huallayco N° 866 (frente al Mercado Nuevo)',
-      webUrl: webUrl || getDefaultWebUrl(data.media?.invitacionWebUrl),
+      webUrl: webUrlOficial,
     });
-  }, [data, invitado, mensaje, pasaje, fechaTexto, webUrl, waPreviewIdx]);
+  }, [data, invitado, mensaje, pasaje, webUrlOficial, waPreviewIdx]);
 
   const mezclarMensaje = () => {
     const next = pickRandomIndex(MENSAJES_INVITACION.length, msgIdx);
@@ -254,7 +189,6 @@ export default function InvitacionCanvas({ data }) {
   const handleSelectModelo = (idx) => {
     setModeloIdx(idx);
     setFondoTemporal('');
-    setUsarFondoImagen(true);
   };
 
   const handleProbarFondoLocal = (file) => {
@@ -262,9 +196,8 @@ export default function InvitacionCanvas({ data }) {
     const reader = new FileReader();
     reader.onload = () => {
       setFondoTemporal(reader.result);
-      setUsarFondoImagen(true);
       setAviso(
-        'Vista previa cargada. Si calza bien, súbela en Panel de Control → pestaña "Invitaciones (3)" para guardarla en Firebase.'
+        'Vista previa cargada. Si calza exacto, súbela en Panel de Control → "Invitaciones (3)" y guarda en la nube.'
       );
     };
     reader.readAsDataURL(file);
@@ -276,221 +209,104 @@ export default function InvitacionCanvas({ data }) {
     const ctx = canvas.getContext('2d');
     const { width: W, height: H, zones } = INVITACION_LAYOUT;
 
-    const loadImg = (src) =>
-      new Promise((resolve) => {
-        if (!src) return resolve(null);
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.referrerPolicy = 'no-referrer';
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null);
-        img.src = src;
-      });
-
-    Promise.all([
-      mostrarEscudo ? loadImg(data.media.logoUrl) : Promise.resolve(null),
-      usarFondoImagen ? loadImg(fondoActivo) : Promise.resolve(null),
-    ]).then(([logoImg, bgImg]) => {
-      const grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, data.theme.primaryDark || '#160424');
-      grad.addColorStop(0.5, data.theme.primary || '#3b0764');
-      grad.addColorStop(1, data.theme.primaryDark || '#160424');
-      ctx.fillStyle = grad;
+    const drawAll = (bgImg) => {
+      // Base morada solo mientras carga o si falta imagen
+      ctx.fillStyle = data.theme.primaryDark || '#160424';
       ctx.fillRect(0, 0, W, H);
 
+      // Imagen de fondo completa SIN velos, SIN marcos, SIN logo y SIN fechas extra
       if (bgImg) {
         const scale = Math.max(W / bgImg.width, H / bgImg.height);
         const nw = bgImg.width * scale;
         const nh = bgImg.height * scale;
         ctx.drawImage(bgImg, (W - nw) / 2, (H - nh) / 2, nw, nh);
-
-        const shade = ctx.createLinearGradient(0, 620, 0, H);
-        shade.addColorStop(0, 'rgba(18, 3, 32, 0.16)');
-        shade.addColorStop(0.35, 'rgba(20, 4, 36, 0.5)');
-        shade.addColorStop(1, 'rgba(14, 2, 26, 0.78)');
-        ctx.fillStyle = shade;
-        ctx.fillRect(0, 620, W, H - 620);
-      }
-
-      ctx.strokeStyle = 'rgba(229, 185, 76, 0.65)';
-      ctx.lineWidth = 4;
-      ctx.strokeRect(32, 32, W - 64, H - 64);
-
-      // ZONA 1: Escudo (opcional)
-      if (logoImg && mostrarEscudo) {
-        const maxSize = 440;
-        const ratio = Math.min(maxSize / logoImg.width, maxSize / logoImg.height);
-        const dw = logoImg.width * ratio;
-        const dh = logoImg.height * ratio;
-        ctx.save();
-        ctx.shadowColor = 'rgba(229, 185, 76, 0.45)';
-        ctx.shadowBlur = 28;
-        ctx.drawImage(
-          logoImg,
-          (W - dw) / 2,
-          zones.arte.y + (zones.arte.h - dh) / 2,
-          dw,
-          dh
-        );
-        ctx.restore();
       }
 
       ctx.textAlign = 'center';
 
-      // ZONA 2: Título institucional
-      ctx.fillStyle = data.theme.accent || '#00bfa5';
-      ctx.font = 'bold 28px Montserrat, sans-serif';
-      ctx.fillText(
-        'INVITACIÓN OFICIAL • FESTIVIDAD ' + (data.anioFestividad || '2027'),
-        W / 2,
-        zones.titulo.y + 44
-      );
+      // 1. ZONA CINTA MORADA: "Con especial devoción para:" + Nombre (sin recuadro)
+      ctx.save();
+      ctx.shadowColor = 'rgba(12, 2, 24, 0.9)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 2;
 
-      ctx.fillStyle = data.theme.gold || '#e5b94c';
-      ctx.font = 'bold 46px Cinzel, Georgia, serif';
-      drawCenteredWrappedText(
-        ctx,
-        (data.nombre || '').toUpperCase(),
-        W / 2,
-        zones.titulo.y + 54,
-        112,
-        zones.titulo.w,
-        52,
-        2
-      );
-
-      // ZONA 3: Invitado
-      if (mostrarCajas) {
-        ctx.save();
-        drawRoundedRect(ctx, zones.invitado.x, zones.invitado.y, zones.invitado.w, zones.invitado.h, 24);
-        ctx.fillStyle = 'rgba(22, 4, 38, 0.66)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(229, 185, 76, 0.55)';
-        ctx.lineWidth = 2.5;
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      ctx.fillStyle = '#e9d5ff';
-      ctx.font = '600 26px Montserrat, sans-serif';
-      ctx.fillText('Con especial devoción para:', W / 2, zones.invitado.y + 52);
+      ctx.fillStyle = '#fde68a';
+      ctx.font = '600 22px Montserrat, sans-serif';
+      ctx.fillText('Con especial devoción para:', W / 2, zones.cintaNombre.y + 34);
 
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 48px Cinzel, Georgia, serif';
+      ctx.font = 'bold 44px Cinzel, Georgia, serif';
       ctx.fillText(
         invitado || 'Familia y Amigos Devotos',
         W / 2,
-        zones.invitado.y + 124,
-        zones.invitado.w - 60
+        zones.cintaNombre.y + 84,
+        zones.cintaNombre.w - 30
       );
+      ctx.restore();
 
-      // ZONA 4: Mensaje de invitación
-      if (mostrarCajas) {
-        ctx.save();
-        drawRoundedRect(ctx, zones.mensaje.x, zones.mensaje.y, zones.mensaje.w, zones.mensaje.h, 24);
-        ctx.fillStyle = 'rgba(28, 6, 48, 0.58)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(229, 185, 76, 0.32)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.restore();
-      }
+      // 2. ZONA MENSAJE DE INVITACIÓN (libre entre cinta y separador dorado, sin recuadro)
+      ctx.save();
+      ctx.shadowColor = 'rgba(12, 2, 24, 0.92)';
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 2;
 
-      ctx.fillStyle = '#f8f5ff';
-      ctx.font = '500 32px Montserrat, sans-serif';
+      ctx.fillStyle = '#fdf4ff';
+      ctx.font = '500 34px Montserrat, sans-serif';
       drawCenteredWrappedText(
         ctx,
         mensaje,
         W / 2,
-        zones.mensaje.y + 14,
-        zones.mensaje.h - 28,
-        zones.mensaje.w - 64,
-        44,
+        zones.mensaje.y,
+        zones.mensaje.h,
+        zones.mensaje.w,
+        48,
         5
       );
+      ctx.restore();
 
-      // ZONA 5: Pasaje bíblico / reflexión de fe
-      if (mostrarCajas) {
-        ctx.save();
-        drawRoundedRect(ctx, zones.pasaje.x, zones.pasaje.y, zones.pasaje.w, zones.pasaje.h, 22);
-        ctx.fillStyle = 'rgba(17, 3, 30, 0.72)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(0, 191, 165, 0.5)';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-        ctx.restore();
-      }
+      // 3. ZONA MENSAJE BÍBLICO / FE (debajo del separador dorado y arriba de las fechas, sin recuadro)
+      ctx.save();
+      ctx.shadowColor = 'rgba(12, 2, 24, 0.92)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 2;
 
-      ctx.fillStyle = '#fef3c7';
-      ctx.font = 'italic 27px Georgia, serif';
+      ctx.fillStyle = '#fde68a';
+      ctx.font = 'italic 28px Georgia, serif';
       drawCenteredWrappedText(
         ctx,
-        '“' + pasaje.texto + '”',
+        '“' + (pasaje.texto || '') + '”',
         W / 2,
-        zones.pasaje.y + 14,
-        zones.pasaje.h - 62,
-        zones.pasaje.w - 68,
-        36,
+        zones.pasaje.y,
+        zones.pasaje.h - 42,
+        zones.pasaje.w,
+        38,
         3
       );
 
-      ctx.fillStyle = data.theme.accent || '#00bfa5';
-      ctx.font = 'bold 22px Montserrat, sans-serif';
-      ctx.fillText('— ' + pasaje.ref + ' —', W / 2, zones.pasaje.y + zones.pasaje.h - 24);
-
-      // ZONA 6: Fechas, local y enlace público
-      ctx.fillStyle = data.theme.gold || '#e5b94c';
-      ctx.font = 'bold 31px Cinzel, Georgia, serif';
-      ctx.fillText(fechaTexto, W / 2, zones.pie.y + 42, zones.pie.w - 20);
-
-      ctx.fillStyle = '#e9d5ff';
-      ctx.font = '500 22px Montserrat, sans-serif';
-      ctx.fillText(
-        data.localInstitucional || 'Jr. Huallayco N° 866 • Huánuco - Perú',
-        W / 2,
-        zones.pie.y + 84,
-        zones.pie.w - 30
-      );
-
-      const pillW = 740;
-      const pillH = 58;
-      const pillX = (W - pillW) / 2;
-      const pillY = zones.pie.y + 112;
-      ctx.save();
-      drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 29);
-      const pillGrad = ctx.createLinearGradient(pillX, pillY, pillX + pillW, pillY);
-      pillGrad.addColorStop(0, '#f3d078');
-      pillGrad.addColorStop(1, '#c9922c');
-      ctx.fillStyle = pillGrad;
-      ctx.fill();
+      if (pasaje.ref) {
+        ctx.fillStyle = '#f3e8ff';
+        ctx.font = '600 22px Montserrat, sans-serif';
+        ctx.fillText('— ' + pasaje.ref + ' —', W / 2, zones.pasaje.y + zones.pasaje.h - 10);
+      }
       ctx.restore();
-
-      ctx.fillStyle = '#1c052b';
-      ctx.font = 'bold 24px Montserrat, sans-serif';
-      ctx.fillText(
-        'Crea tu invitación en: ' + (displayHost || 'cofradiaburgos.vercel.app'),
-        W / 2,
-        pillY + 38,
-        pillW - 40
-      );
 
       if (mostrarGuia) {
         drawGuideOverlay(ctx);
       }
-    });
-  }, [
-    data,
-    invitado,
-    mensaje,
-    pasaje,
-    fechaTexto,
-    displayHost,
-    usarFondoImagen,
-    fondoActivo,
-    mostrarEscudo,
-    mostrarCajas,
-    mostrarGuia,
-  ]);
+    };
+
+    if (!fondoActivo) {
+      drawAll(null);
+      return;
+    }
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.referrerPolicy = 'no-referrer';
+    img.onload = () => drawAll(img);
+    img.onerror = () => drawAll(null);
+    img.src = fondoActivo;
+  }, [data, invitado, mensaje, pasaje, fondoActivo, mostrarGuia]);
 
   const descargarTarjeta = () => {
     const canvas = canvasRef.current;
@@ -508,21 +324,6 @@ export default function InvitacionCanvas({ data }) {
     }
   };
 
-  const descargarPlantillaGuia = () => {
-    const temp = document.createElement('canvas');
-    temp.width = INVITACION_LAYOUT.width;
-    temp.height = INVITACION_LAYOUT.height;
-    const ctx = temp.getContext('2d');
-    ctx.fillStyle = '#160424';
-    ctx.fillRect(0, 0, temp.width, temp.height);
-    drawGuideOverlay(ctx);
-
-    const link = document.createElement('a');
-    link.download = 'guia-medidas-invitacion-1080x1920.png';
-    link.href = temp.toDataURL('image/png');
-    link.click();
-  };
-
   const abrirWhatsapp = () => {
     const nextWa = pickRandomIndex(PLANTILLAS_WHATSAPP.length, waPreviewIdx);
     const fn = PLANTILLAS_WHATSAPP[nextWa] || PLANTILLAS_WHATSAPP[0];
@@ -535,9 +336,8 @@ export default function InvitacionCanvas({ data }) {
       mensaje,
       pasajeTexto: pasaje.texto,
       pasajeRef: pasaje.ref,
-      fecha: fechaTexto,
       local: data.localInstitucional || 'Jr. Huallayco N° 866 (frente al Mercado Nuevo)',
-      webUrl: webUrl || getDefaultWebUrl(data.media?.invitacionWebUrl),
+      webUrl: webUrlOficial,
     });
 
     window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
@@ -564,7 +364,7 @@ export default function InvitacionCanvas({ data }) {
         await navigator.share({
           title: 'Invitación Oficial ' + data.anioFestividad,
           text: mensajeWhatsappActual,
-          url: webUrl,
+          url: webUrlOficial,
         });
       }
     } catch {
@@ -587,7 +387,7 @@ export default function InvitacionCanvas({ data }) {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-teal-300 flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
+            <Sparkles className="w-3.5 h-3.5 text-yellow-300"/>
             Formato Estado de WhatsApp • 1080 × 1920 px (9:16)
           </p>
           <h2 className="font-festiva text-3xl md:text-4xl font-bold text-yellow-300 mt-1">
@@ -600,7 +400,7 @@ export default function InvitacionCanvas({ data }) {
           onClick={mezclarTodo}
           className="px-4 py-2.5 rounded-xl bg-yellow-400/15 border border-yellow-400/50 text-yellow-200 text-xs font-bold uppercase tracking-wider hover:bg-yellow-400/25 flex items-center gap-2 self-start"
         >
-          <Shuffle className="w-4 h-4" />
+          <Shuffle className="w-4 h-4"/>
           Mensaje y pasaje aleatorio
         </button>
       </div>
@@ -612,13 +412,13 @@ export default function InvitacionCanvas({ data }) {
       )}
 
       <div className="grid lg:grid-cols-12 gap-8 items-start">
-        {/* COLUMNA IZQUIERDA: SELECTOR DE 3 MODELOS + PERSONALIZACIÓN */}
+        {/* COLUMNA IZQUIERDA: 3 MODELOS + 3 CAMPOS LIMPIOS */}
         <div className="lg:col-span-6 space-y-5">
-          {/* SELECTOR DE 3 MODELOS DE TARJETA */}
+          {/* SELECTOR DE 3 MODELOS */}
           <div className="glass-morado rounded-2xl p-5 space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-xs uppercase tracking-wider text-yellow-300 font-bold flex items-center gap-2">
-                <ImageIcon className="w-4 h-4 text-teal-300" />
+                <ImageIcon className="w-4 h-4 text-teal-300"/>
                 1. Elige el modelo de tu tarjeta
               </label>
               <span className="text-[11px] text-teal-300 font-semibold">
@@ -657,7 +457,7 @@ export default function InvitacionCanvas({ data }) {
                       </div>
                       {active && (
                         <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-yellow-400 text-[#1c052b] flex items-center justify-center shadow">
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          <Check className="w-3.5 h-3.5 stroke-[3]"/>
                         </span>
                       )}
                     </div>
@@ -667,11 +467,11 @@ export default function InvitacionCanvas({ data }) {
             </div>
           </div>
 
-          {/* FORMULARIO DE PERSONALIZACIÓN */}
+          {/* FORMULARIO: SOLO NOMBRE, MENSAJE Y PASAJE BÍBLICO */}
           <div className="glass-morado rounded-2xl p-6 space-y-4">
             <div>
               <label className="text-xs uppercase tracking-wider text-yellow-300 font-semibold block mb-1.5">
-                2. Nombre del Invitado o Familia
+                2. Con especial devoción para (Nombre o Familia)
               </label>
               <input
                 type="text"
@@ -685,14 +485,14 @@ export default function InvitacionCanvas({ data }) {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs uppercase tracking-wider text-yellow-300 font-semibold">
-                  3. Mensaje de Invitación (05 al 09 de enero)
+                  3. Mensaje de Invitación
                 </label>
                 <button
                   type="button"
                   onClick={mezclarMensaje}
                   className="text-[11px] text-teal-300 hover:text-teal-200 flex items-center gap-1 font-semibold"
                 >
-                  <Shuffle className="w-3 h-3" />
+                  <Shuffle className="w-3 h-3"/>
                   Otro mensaje
                 </button>
               </div>
@@ -707,14 +507,14 @@ export default function InvitacionCanvas({ data }) {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs uppercase tracking-wider text-teal-300 font-semibold">
-                  4. Pasaje Bíblico / Reflexión de Fe
+                  4. Mensaje Bíblico / Reflexión de Fe
                 </label>
                 <button
                   type="button"
                   onClick={mezclarPasaje}
                   className="text-[11px] text-yellow-300 hover:text-yellow-200 flex items-center gap-1 font-semibold"
                 >
-                  <Shuffle className="w-3 h-3" />
+                  <Shuffle className="w-3 h-3"/>
                   Otro pasaje
                 </button>
               </div>
@@ -728,34 +528,9 @@ export default function InvitacionCanvas({ data }) {
                 type="text"
                 value={pasaje.ref}
                 onChange={(e) => setPasaje({ ...pasaje, ref: e.target.value })}
+                placeholder="Referencia (ej. Salmos 150:4)"
                 className="mt-2 w-full px-3 py-1.5 rounded-lg bg-purple-950/80 border border-teal-400/25 text-xs text-teal-200 focus:outline-none"
               />
-            </div>
-
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div>
-                <label className="text-xs uppercase tracking-wider text-yellow-300 font-semibold block mb-1.5">
-                  Fechas y Ciudad
-                </label>
-                <input
-                  type="text"
-                  value={fechaTexto}
-                  onChange={(e) => setFechaTexto(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-purple-950/90 border border-yellow-500/35 text-xs text-white focus:outline-none focus:border-yellow-400"
-                />
-              </div>
-              <div>
-                <label className="text-xs uppercase tracking-wider text-yellow-300 font-semibold flex items-center gap-1 mb-1.5">
-                  <Link2 className="w-3.5 h-3.5" />
-                  Link de la Página Web
-                </label>
-                <input
-                  type="text"
-                  value={webUrl}
-                  onChange={(e) => setWebUrl(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-purple-950/90 border border-yellow-500/35 text-xs text-white focus:outline-none focus:border-yellow-400"
-                />
-              </div>
             </div>
 
             {/* BOTONES DE DESCARGA Y WHATSAPP */}
@@ -765,7 +540,7 @@ export default function InvitacionCanvas({ data }) {
                 onClick={descargarTarjeta}
                 className="btn-dorado py-3 px-4 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2"
               >
-                <Download className="w-4 h-4" />
+                <Download className="w-4 h-4"/>
                 Descargar Tarjeta 9:16
               </button>
 
@@ -774,7 +549,7 @@ export default function InvitacionCanvas({ data }) {
                 onClick={abrirWhatsapp}
                 className="py-3 px-4 rounded-xl text-xs font-bold uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center justify-center gap-2 transition"
               >
-                <MessageCircle className="w-4 h-4" />
+                <MessageCircle className="w-4 h-4"/>
                 Enviar por WhatsApp
               </button>
             </div>
@@ -785,7 +560,7 @@ export default function InvitacionCanvas({ data }) {
                 onClick={compartirNativoMovil}
                 className="py-2.5 px-4 rounded-xl border border-teal-400/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold flex items-center justify-center gap-2 transition"
               >
-                <Share2 className="w-4 h-4" />
+                <Share2 className="w-4 h-4"/>
                 Compartir Imagen + Link (Móvil)
               </button>
 
@@ -794,13 +569,13 @@ export default function InvitacionCanvas({ data }) {
                 onClick={copiarMensajeWhatsapp}
                 className="py-2.5 px-4 rounded-xl border border-yellow-500/40 bg-purple-950/75 hover:bg-purple-900/75 text-yellow-200 text-xs font-semibold flex items-center justify-center gap-2 transition"
               >
-                {copiado ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
+                {copiado ? <Check className="w-4 h-4 text-emerald-300"/> : <Copy className="w-4 h-4"/>}
                 {copiado ? 'Texto copiado' : 'Copiar texto WhatsApp'}
               </button>
             </div>
           </div>
 
-          {/* HERRAMIENTAS DE DISEÑO Y CALIBRACIÓN (PLEGABLE) */}
+          {/* HERRAMIENTAS DE PRUEBA Y CALIBRACIÓN (PLEGABLE) */}
           <div className="glass-morado rounded-2xl overflow-hidden">
             <button
               type="button"
@@ -808,73 +583,32 @@ export default function InvitacionCanvas({ data }) {
               className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-purple-950/40 transition"
             >
               <span className="font-festiva text-xs sm:text-sm font-bold text-yellow-300 flex items-center gap-2">
-                <Grid className="w-4 h-4 text-teal-300" />
-                Herramientas de Diseño y Guía de Medidas (1080 × 1920)
+                <Grid className="w-4 h-4 text-teal-300"/>
+                Probar otro fondo / Ver zonas de texto
               </span>
               {verCalibracion ? (
-                <ChevronUp className="w-4 h-4 text-yellow-300" />
+                <ChevronUp className="w-4 h-4 text-yellow-300"/>
               ) : (
-                <ChevronDown className="w-4 h-4 text-yellow-300" />
+                <ChevronDown className="w-4 h-4 text-yellow-300"/>
               )}
             </button>
 
             {verCalibracion && (
-              <div className="px-5 pb-5 pt-1 space-y-3.5 border-t border-yellow-500/20">
-                <div className="grid sm:grid-cols-2 gap-2.5 text-xs text-purple-100 pt-2">
-                  <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-purple-950/60 border border-purple-500/25">
-                    <input
-                      type="checkbox"
-                      checked={mostrarGuia}
-                      onChange={(e) => setMostrarGuia(e.target.checked)}
-                      className="accent-teal-400 w-4 h-4"
-                    />
-                    <span>Ver cajas de medidas (Guía)</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-purple-950/60 border border-purple-500/25">
-                    <input
-                      type="checkbox"
-                      checked={mostrarEscudo}
-                      onChange={(e) => setMostrarEscudo(e.target.checked)}
-                      className="accent-yellow-400 w-4 h-4"
-                    />
-                    <span>Mostrar escudo en Zona 1</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-purple-950/60 border border-purple-500/25">
-                    <input
-                      type="checkbox"
-                      checked={mostrarCajas}
-                      onChange={(e) => setMostrarCajas(e.target.checked)}
-                      className="accent-yellow-400 w-4 h-4"
-                    />
-                    <span>Cajas oscuras detrás del texto</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-purple-950/60 border border-purple-500/25">
-                    <input
-                      type="checkbox"
-                      checked={usarFondoImagen}
-                      onChange={(e) => setUsarFondoImagen(e.target.checked)}
-                      className="accent-yellow-400 w-4 h-4"
-                    />
-                    <span>Usar fondo de imagen</span>
-                  </label>
-                </div>
+              <div className="px-5 pb-5 pt-2 space-y-3 border-t border-yellow-500/20">
+                <label className="flex items-center gap-2 cursor-pointer p-2.5 rounded-lg bg-purple-950/60 border border-purple-500/25 text-xs text-purple-100">
+                  <input
+                    type="checkbox"
+                    checked={mostrarGuia}
+                    onChange={(e) => setMostrarGuia(e.target.checked)}
+                    className="accent-teal-400 w-4 h-4"
+                  />
+                  <span>Mostrar guías de las 3 zonas de texto</span>
+                </label>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={descargarPlantillaGuia}
-                    className="px-3.5 py-2 rounded-xl bg-teal-500/20 border border-teal-400/45 text-teal-200 text-xs font-semibold hover:bg-teal-500/30 flex items-center gap-1.5"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Descargar Guía PNG
-                  </button>
-
                   <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-yellow-400/15 border border-yellow-400/45 text-yellow-200 text-xs font-semibold cursor-pointer hover:bg-yellow-400/25">
-                    <Upload className="w-3.5 h-3.5" />
-                    Probar diseño 1080×1920 desde PC
+                    <Upload className="w-3.5 h-3.5"/>
+                    Probar diseño desde PC
                     <input
                       type="file"
                       accept="image/*"
@@ -913,7 +647,7 @@ export default function InvitacionCanvas({ data }) {
             />
           </div>
           <p className="text-[11px] text-purple-200/80 text-center mt-3 max-w-sm">
-            Listo para colgar entero en tu <b>Estado de WhatsApp</b> o enviarlo por chat con el enlace del portal.
+            Listo para publicar entero en tu <b>Estado de WhatsApp</b> o enviarlo por chat con el enlace del portal.
           </p>
         </div>
       </div>
