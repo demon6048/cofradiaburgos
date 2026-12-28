@@ -3,7 +3,6 @@ export const INVITACION_LAYOUT = {
   width: 1080,
   height: 1920,
   zones: {
-    // Arriba de la cinta morada (entre "FESTIVIDAD 2027" y el borde dorado superior de la cinta)
     devocion: {
       x: 160,
       y: 896,
@@ -12,7 +11,6 @@ export const INVITACION_LAYOUT = {
       baselineY: 932,
       label: 'ZONA 1A: "Con especial devoción para:" (arriba de la cinta)',
     },
-    // Interior exacto de la cinta morada (solo el nombre, centrado y grande)
     cintaNombre: {
       x: 120,
       y: 956,
@@ -21,7 +19,6 @@ export const INVITACION_LAYOUT = {
       centerY: 997,
       label: 'ZONA 1B: NOMBRE EN CINTA MORADA (956 - 1034px)',
     },
-    // Espacio libre debajo de la cinta y arriba del separador dorado
     mensaje: {
       x: 105,
       y: 1068,
@@ -29,7 +26,6 @@ export const INVITACION_LAYOUT = {
       h: 232,
       label: 'ZONA 2: MENSAJE DE INVITACIÓN (1068 - 1300px)',
     },
-    // Espacio libre debajo del separador dorado y arriba de las fechas del diseño
     pasaje: {
       x: 105,
       y: 1380,
@@ -86,41 +82,36 @@ export const PASAJES_FE = [
   },
 ];
 
+// Mensajes cortos exclusivos para acompañar la FOTOGRAFÍA por WhatsApp (no repiten el texto de la tarjeta)
 export const PLANTILLAS_WHATSAPP = [
   (ctx) =>
-    '✨ *INVITACIÓN OFICIAL ' + ctx.anio + '* ✨\n' +
-    '*' + ctx.cuadrilla + '*\n\n' +
-    'Con especial devoción para *' + ctx.invitado + '*:\n' +
-    ctx.mensaje + '\n\n' +
-    '📖 _"' + ctx.pasajeTexto + '"_ (' + ctx.pasajeRef + ')\n\n' +
-    '🗓️ *Del 05 al 09 de enero de ' + ctx.anio + '*\n' +
-    '📍 ' + ctx.local + '\n\n' +
-    '🌐 Mira el Programa Oficial y crea tu propia invitación aquí:\n' +
+    '✨ Aquí te enviamos la invitación oficial de nuestra cuadrilla *' +
+    ctx.cuadrilla +
+    '* (Festividad ' +
+    ctx.anio +
+    ').\n\n📅 Visita nuestra página web para ver el programa completo y crear tu propia invitación:\n' +
     ctx.webUrl,
 
   (ctx) =>
-    '🎺👑 *¡VIVE LA FESTIVIDAD ' + ctx.anio + ' CON NOSOTROS!* 👑🎺\n\n' +
-    'Para *' + ctx.invitado + '*, ' + ctx.mensaje + '\n\n' +
-    '🙏 _"' + ctx.pasajeTexto + '"_ — ' + ctx.pasajeRef + '\n\n' +
-    '📅 *Del 05 al 09 de enero ' + ctx.anio + '* | ' + ctx.cuadrilla + '\n' +
-    '📲 Ingresa al portal oficial para ver horarios y crear tu tarjeta:\n' +
+    '🎺💜 Con mucho cariño te compartimos la invitación de nuestra cuadrilla *' +
+    ctx.cuadrilla +
+    '*.\n\n🌐 Entra a nuestra página para revisar el Programa ' +
+    ctx.anio +
+    ' (del 05 al 09 de enero) y compartir tu tarjeta:\n' +
     ctx.webUrl,
 
   (ctx) =>
-    '💜💛 *' + ctx.cuadrilla + '* 💛💜\n' +
-    'Con especial devoción para *' + ctx.invitado + '*:\n\n' +
-    ctx.mensaje + '\n\n' +
-    '✨ _"' + ctx.pasajeTexto + '"_ (' + ctx.pasajeRef + ')\n\n' +
-    '📍 Punto de encuentro: ' + ctx.local + '\n' +
-    '🔗 Entra a nuestra web y arma tu invitación para compartir en tus Estados:\n' +
+    '👑✨ Te hacemos llegar la invitación oficial de nuestra cuadrilla *' +
+    ctx.cuadrilla +
+    '*.\n\n📲 Visítanos en nuestra página web para ver todo el programa de baile y actividades:\n' +
     ctx.webUrl,
 
   (ctx) =>
-    '🕊️ *EN HONOR AL NIÑO JESÚS "REY BURGUITOS"* 🕊️\n\n' +
-    'Estimado(a) *' + ctx.invitado + '*:\n' +
-    ctx.mensaje + '\n\n' +
-    '🌟 _"' + ctx.pasajeTexto + '"_ (' + ctx.pasajeRef + ')\n\n' +
-    '👉 Crea y comparte tu invitación oficial desde nuestro portal:\n' +
+    '🕊️💛 Aquí tienes la invitación de nuestra cuadrilla *' +
+    ctx.cuadrilla +
+    '* para nuestra Festividad ' +
+    ctx.anio +
+    '.\n\n🔗 Ingresa a nuestra web para conocer el programa día por día y crear tu invitación:\n' +
     ctx.webUrl,
 ];
 

@@ -5,7 +5,6 @@ import {
   Shuffle,
   MessageCircle,
   Grid,
-  Share2,
   Upload,
   Check,
   Copy,
@@ -39,6 +38,12 @@ function formatPeruPhone(raw) {
     return '51' + digits;
   }
   return digits;
+}
+
+function toCorsSafeUrl(src) {
+  if (!src || src.startsWith('data:') || src.startsWith('/')) return src;
+  const sep = src.includes('?') ? '&' : '?';
+  return src + sep + 'cors=1';
 }
 
 function wrapLines(ctx, text, maxWidth, maxLines = 5) {
@@ -156,6 +161,7 @@ export default function InvitacionCanvas({ data }) {
   const [mostrarGuia, setMostrarGuia] = useState(false);
   const [verCalibracion, setVerCalibracion] = useState(false);
   const [fontsLoaded, setFontsLoaded] = useState(false);
+  const [enviando, setEnviando] = useState(false);
 
   const [waPreviewIdx, setWaPreviewIdx] = useState(() =>
     pickRandomIndex(PLANTILLAS_WHATSAPP.length)
@@ -191,35 +197,15 @@ export default function InvitacionCanvas({ data }) {
   const fondoActivo = fondoTemporal || modeloActual.url;
   const webUrlOficial = getDefaultWebUrl(data.media?.invitacionWebUrl);
 
+  // Texto corto exclusivo para WhatsApp (no repite el texto de la tarjeta)
   const mensajeWhatsappActual = useMemo(() => {
     const fn = PLANTILLAS_WHATSAPP[waPreviewIdx] || PLANTILLAS_WHATSAPP[0];
     return fn({
       anio: data.anioFestividad || '2027',
       cuadrilla: data.nombre || 'Asociación Folklórica Señor de Burgos',
-      invitado: invitado || 'Familia y Amigos',
-      mensaje,
-      pasajeTexto: pasaje.texto,
-      pasajeRef: pasaje.ref,
-      local: data.localInstitucional || 'Jr. Huallayco N° 866 (frente al Mercado Nuevo)',
       webUrl: webUrlOficial,
     });
-  }, [data, invitado, mensaje, pasaje, webUrlOficial, waPreviewIdx]);
-
-  // URL nativa de WhatsApp (funciona en Android, iOS, PC y navegadores sin bloqueo de popups)
-  const whatsappHref = useMemo(() => {
-    const phone = formatPeruPhone(telefonoDestino);
-    const encoded = encodeURIComponent(mensajeWhatsappActual);
-    if (phone) {
-      return 'https://api.whatsapp.com/send?phone=' + phone + '&text=' + encoded;
-    }
-    return 'https://api.whatsapp.com/send?text=' + encoded;
-  }, [telefonoDestino, mensajeWhatsappActual]);
-
-  const rotarPlantillaWhatsapp = () => {
-    setTimeout(() => {
-      setWaPreviewIdx((prev) => pickRandomIndex(PLANTILLAS_WHATSAPP.length, prev));
-    }, 400);
-  };
+  }, [data, webUrlOficial, waPreviewIdx]);
 
   const mezclarMensaje = () => {
     const next = pickRandomIndex(MENSAJES_INVITACION.length, msgIdx);
@@ -380,60 +366,166 @@ export default function InvitacionCanvas({ data }) {
       return;
     }
 
+    let cancelled = false;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.referrerPolicy = 'no-referrer';
-    img.onload = () => drawAll(img);
-    img.onerror = () => drawAll(null);
-    img.src = fondoActivo;
+    img.onload = () => {
+      if (!cancelled) drawAll(img);
+    };
+    img.onerror = () => {
+      // Segundo intento sin parámetro ?cors=1
+      const fallbackImg = new Image();
+      fallbackImg.crossOrigin = 'anonymous';
+      fallbackImg.referrerPolicy = 'no-referrer';
+      fallbackImg.onload = () => {
+        if (!cancelled) drawAll(fallbackImg);
+      };
+      fallbackImg.onerror = () => {
+        if (!cancelled) drawAll(null);
+      };
+      fallbackImg.src = fondoActivo;
+    };
+    img.src = toCorsSafeUrl(fondoActivo);
+
+    return () => {
+      cancelled = true;
+    };
   }, [data, invitado, mensaje, pasaje, fondoActivo, mostrarGuia, fontsLoaded]);
 
-  const descargarTarjeta = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    try {
-      const link = document.createElement('a');
-      link.download =
-        'invitacion-modelo-' + (modeloIdx + 1) + '-' + (data.id || 'burgos') + '.png';
-      link.href = canvas.toDataURL('image/png');
-      link.click();
-    } catch {
-      setAviso(
-        'No se pudo exportar por restricción CORS de la imagen externa. Usa Imgur o sube la imagen desde tu PC en el Panel de Control.'
-      );
-    }
+  const exportarCanvasBlob = (mime = 'image/jpeg', quality = 0.94) =>
+    new Promise((resolve) => {
+      const canvas = canvasRef.current;
+      if (!canvas) return resolve(null);
+      try {
+        canvas.toBlob((blob) => resolve(blob), mime, quality);
+      } catch {
+        resolve(null);
+      }
+    });
+
+  const descargarBlob = (blob, filename) => {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = filename;
+    link.href = url;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
   };
 
-  const compartirNativoMovil = async () => {
-    const canvas = canvasRef.current;
-    if (!canvas || !navigator.share) {
-      descargarTarjeta();
-      setAviso('Se descargó la tarjeta en tu equipo. Ahora súbela a tu Estado de WhatsApp.');
+  const descargarTarjeta = async () => {
+    const blob = await exportarCanvasBlob('image/png', 1);
+    if (!blob) {
+      setAviso(
+        'No se pudo exportar la fotografía por bloqueo CORS de la imagen de fondo. Sube el fondo desde tu PC en el Panel de Control.'
+      );
       return;
     }
+    descargarBlob(
+      blob,
+      'invitacion-modelo-' + (modeloIdx + 1) + '-' + (data.id || 'burgos') + '.png'
+    );
+  };
+
+  // Botón principal: envía FOTO + MENSAJE corto por WhatsApp
+  const enviarFotoYMensajeWhatsapp = async () => {
+    setEnviando(true);
+    setAviso('');
+
+    const textoEnvio = mensajeWhatsappActual;
+    const phone = formatPeruPhone(telefonoDestino);
+    const fileName = 'invitacion-' + (data.id || 'cuadrilla') + '-' + (data.anioFestividad || '2027') + '.jpg';
 
     try {
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-      if (!blob) {
-        descargarTarjeta();
+      const jpgBlob = await exportarCanvasBlob('image/jpeg', 0.94);
+
+      if (!jpgBlob) {
+        setAviso(
+          'No se pudo preparar la foto para compartir (bloqueo CORS del fondo). Sube el fondo desde tu PC en Panel de Control.'
+        );
+        setEnviando(false);
         return;
       }
-      const file = new File([blob], 'invitacion-burgos-2027.png', { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+
+      const file = new File([jpgBlob], fileName, { type: 'image/jpeg' });
+
+      // 1. MÓVIL (Android / iOS): Web Share con ARCHIVO + TEXTO juntos directo a WhatsApp
+      const puedeCompartirFoto =
+        !phone &&
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function' &&
+        typeof navigator.canShare === 'function' &&
+        navigator.canShare({ files: [file] });
+
+      if (puedeCompartirFoto) {
+        // Respaldo silencioso del texto en el portapapeles (por si algún iPhone omite la leyenda)
+        try {
+          if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(textoEnvio);
+          }
+        } catch {
+          // Ignorar si el navegador bloquea el portapapeles antes de compartir
+        }
+
         await navigator.share({
-          title: 'Invitación Oficial ' + data.anioFestividad,
-          text: mensajeWhatsappActual,
+          title: 'Invitación ' + (data.nombre || 'Cuadrilla'),
+          text: textoEnvio,
           files: [file],
         });
-      } else {
-        await navigator.share({
-          title: 'Invitación Oficial ' + data.anioFestividad,
-          text: mensajeWhatsappActual,
-          url: webUrlOficial,
-        });
+
+        setWaPreviewIdx((prev) => pickRandomIndex(PLANTILLAS_WHATSAPP.length, prev));
+        setEnviando(false);
+        return;
       }
-    } catch {
-      // Cancelado por el usuario
+
+      // 2. COMPUTADORA O ENVÍO A UN NÚMERO ESPECÍFICO:
+      // Copia la foto PNG al portapapeles (para Ctrl+V en WhatsApp Web), la descarga y abre WhatsApp con el mensaje
+      let fotoCopiada = false;
+      try {
+        const pngBlob = await exportarCanvasBlob('image/png', 1);
+        if (pngBlob && navigator.clipboard && window.ClipboardItem) {
+          await navigator.clipboard.write([
+            new window.ClipboardItem({ 'image/png': pngBlob }),
+          ]);
+          fotoCopiada = true;
+        }
+      } catch {
+        fotoCopiada = false;
+      }
+
+      // Descarga automática como respaldo para adjuntar en un clic
+      descargarBlob(jpgBlob, fileName);
+
+      const waUrl = phone
+        ? 'https://api.whatsapp.com/send?phone=' + phone + '&text=' + encodeURIComponent(textoEnvio)
+        : 'https://api.whatsapp.com/send?text=' + encodeURIComponent(textoEnvio);
+
+      setAviso(
+        fotoCopiada
+          ? '✔ Fotografía copiada y descargada. En WhatsApp Web solo presiona Ctrl + V (pegar) junto al mensaje y pulsa Enviar.'
+          : '✔ Fotografía descargada (' +
+              fileName +
+              '). Adjúntala en el chat de WhatsApp que se acaba de abrir junto al mensaje.'
+      );
+
+      // Abrir WhatsApp con enlace nativo sin bloqueo de popups
+      const a = document.createElement('a');
+      a.href = waUrl;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+
+      setWaPreviewIdx((prev) => pickRandomIndex(PLANTILLAS_WHATSAPP.length, prev));
+    } catch (err) {
+      if (err && err.name !== 'AbortError') {
+        setAviso('No se pudo abrir el menú de compartir. Puedes descargar la imagen y enviarla por WhatsApp.');
+      }
+    } finally {
+      setEnviando(false);
     }
   };
 
@@ -532,7 +624,7 @@ export default function InvitacionCanvas({ data }) {
             </div>
           </div>
 
-          {/* FORMULARIO: NOMBRE, MENSAJE, PASAJE Y WHATSAPP */}
+          {/* FORMULARIO: NOMBRE, MENSAJE, PASAJE Y ENVÍO CON FOTO */}
           <div className="glass-morado rounded-2xl p-6 space-y-4">
             <div>
               <label className="text-xs uppercase tracking-wider text-yellow-300 font-semibold block mb-1.5">
@@ -550,7 +642,7 @@ export default function InvitacionCanvas({ data }) {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs uppercase tracking-wider text-yellow-300 font-semibold">
-                  3. Mensaje de Invitación
+                  3. Mensaje dentro de la Tarjeta
                 </label>
                 <button
                   type="button"
@@ -598,52 +690,64 @@ export default function InvitacionCanvas({ data }) {
               />
             </div>
 
-            {/* Número opcional para enviar directo a un contacto */}
+            {/* Vista compacta del texto corto que acompaña a la foto en WhatsApp */}
+            <div className="p-3.5 rounded-xl bg-emerald-950/35 border border-emerald-500/35 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] uppercase tracking-wider text-emerald-300 font-bold">
+                  Mensaje que acompaña la foto en WhatsApp
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setWaPreviewIdx((prev) => pickRandomIndex(PLANTILLAS_WHATSAPP.length, prev))
+                  }
+                  className="text-[11px] text-yellow-300 hover:text-yellow-200 flex items-center gap-1 font-semibold"
+                >
+                  <Shuffle className="w-3 h-3" />
+                  Cambiar texto
+                </button>
+              </div>
+              <p className="text-xs text-emerald-100/90 whitespace-pre-line leading-relaxed">
+                {mensajeWhatsappActual}
+              </p>
+            </div>
+
+            {/* Número opcional para PC o envío directo */}
             <div>
-              <label className="text-[11px] uppercase tracking-wider text-emerald-300 font-semibold flex items-center gap-1.5 mb-1">
-                <Phone className="w-3.5 h-3.5" />
-                Celular WhatsApp destino (opcional — déjalo vacío para elegir contacto)
+              <label className="text-[11px] uppercase tracking-wider text-purple-200/85 font-semibold flex items-center gap-1.5 mb-1">
+                <Phone className="w-3.5 h-3.5 text-emerald-300" />
+                Celular WhatsApp (déjalo vacío en celular para enviar Foto + Mensaje directo)
               </label>
               <input
                 type="tel"
                 value={telefonoDestino}
                 onChange={(e) => setTelefonoDestino(e.target.value)}
-                placeholder="Ej. 987654321"
-                className="w-full px-3.5 py-2 rounded-xl bg-purple-950/90 border border-emerald-500/35 text-sm text-white placeholder-purple-300/50 focus:outline-none focus:border-emerald-400"
+                placeholder="Opcional: ej. 987654321"
+                className="w-full px-3.5 py-2 rounded-xl bg-purple-950/90 border border-emerald-500/30 text-sm text-white placeholder-purple-300/50 focus:outline-none focus:border-emerald-400"
               />
             </div>
 
-            {/* BOTONES PRINCIPALES (WhatsApp como enlace nativo <a> infalible) */}
-            <div className="grid sm:grid-cols-2 gap-3 pt-1">
-              <button
-                type="button"
-                onClick={descargarTarjeta}
-                className="btn-dorado py-3 px-4 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2"
-              >
-                <Download className="w-4 h-4" />
-                Descargar Tarjeta 9:16
-              </button>
-
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={rotarPlantillaWhatsapp}
-                className="py-3 px-4 rounded-xl text-xs font-bold uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center justify-center gap-2 transition no-underline"
-              >
-                <MessageCircle className="w-4 h-4" />
-                Enviar por WhatsApp
-              </a>
-            </div>
+            {/* BOTÓN PRINCIPAL: FOTO + MENSAJE POR WHATSAPP */}
+            <button
+              type="button"
+              onClick={enviarFotoYMensajeWhatsapp}
+              disabled={enviando}
+              className="w-full py-3.5 px-5 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 text-white shadow-[0_8px_24px_rgba(16,185,129,0.35)] flex items-center justify-center gap-2 transition"
+            >
+              <MessageCircle className="w-5 h-5" />
+              {enviando
+                ? 'Preparando fotografía...'
+                : 'Enviar Foto + Mensaje por WhatsApp'}
+            </button>
 
             <div className="grid sm:grid-cols-2 gap-3">
               <button
                 type="button"
-                onClick={compartirNativoMovil}
-                className="py-2.5 px-4 rounded-xl border border-teal-400/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold flex items-center justify-center gap-2 transition"
+                onClick={descargarTarjeta}
+                className="btn-dorado py-2.5 px-4 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2"
               >
-                <Share2 className="w-4 h-4" />
-                Compartir Imagen + Link (Móvil)
+                <Download className="w-4 h-4" />
+                Descargar Tarjeta 9:16
               </button>
 
               <button
@@ -652,7 +756,7 @@ export default function InvitacionCanvas({ data }) {
                 className="py-2.5 px-4 rounded-xl border border-yellow-500/40 bg-purple-950/75 hover:bg-purple-900/75 text-yellow-200 text-xs font-semibold flex items-center justify-center gap-2 transition"
               >
                 {copiado ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
-                {copiado ? 'Texto copiado' : 'Copiar texto WhatsApp'}
+                {copiado ? 'Mensaje copiado' : 'Copiar mensaje WhatsApp'}
               </button>
             </div>
           </div>
@@ -729,7 +833,7 @@ export default function InvitacionCanvas({ data }) {
             />
           </div>
           <p className="text-[11px] text-purple-200/80 text-center mt-3 max-w-sm">
-            Listo para publicar entero en tu <b>Estado de WhatsApp</b> o enviarlo por chat con el enlace del portal.
+            En celular, al tocar <b>Enviar Foto + Mensaje por WhatsApp</b> se abre WhatsApp con la fotografía y el enlace del programa listos para enviar o subir a tu Estado.
           </p>
         </div>
       </div>
