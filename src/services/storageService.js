@@ -2,23 +2,34 @@ import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from 'firebase/fires
 import { DEFAULT_CUADRILLA_CONFIG } from '../config/cuadrillaConfig';
 import { db, IS_FIREBASE_READY, PORTAL_ID } from '../config/firebaseConfig';
 
-const STORAGE_KEY = 'cuadrilla_burgos_data_v3';
+const STORAGE_KEY = 'cuadrilla_burgos_data_v4';
 const CLOUD_ASSET_MARKER = '__CLOUD_ASSET__';
-const MEDIA_KEYS = ['logoUrl', 'heroBgUrl', 'pageBgUrl', 'capaFrenteUrl', 'invitacionBgUrl'];
+const MEDIA_KEYS = [
+  'logoUrl',
+  'heroBgUrl',
+  'pageBgDesktopUrl',
+  'capaFrenteDesktopUrl',
+  'pageBgMobileUrl',
+  'capaFrenteMobileUrl',
+  'invitacionBgUrl',
+];
 
 function mergeWithDefaults(partial = {}) {
   const incomingMedia = partial.media || {};
   const mergedMedia = { ...DEFAULT_CUADRILLA_CONFIG.media, ...incomingMedia };
 
-  // Si es una base antigua sin capaFrenteUrl, activar automáticamente las 2 capas Imgur
-  if (!incomingMedia.capaFrenteUrl) {
-    mergedMedia.capaFrenteUrl = DEFAULT_CUADRILLA_CONFIG.media.capaFrenteUrl;
-    mergedMedia.capaFrenteActiva = true;
-    mergedMedia.capaFrenteOpacity = DEFAULT_CUADRILLA_CONFIG.media.capaFrenteOpacity;
-    if (!incomingMedia.pageBgUrl || incomingMedia.pageBgUrl === '/images/hero-cuadrilla.png') {
-      mergedMedia.pageBgUrl = DEFAULT_CUADRILLA_CONFIG.media.pageBgUrl;
-      mergedMedia.pageBgOpacity = DEFAULT_CUADRILLA_CONFIG.media.pageBgOpacity;
-    }
+  // Migrar automáticamente documentos antiguos a las 4 capas Web/Celular
+  if (!incomingMedia.pageBgDesktopUrl) {
+    mergedMedia.pageBgDesktopUrl = DEFAULT_CUADRILLA_CONFIG.media.pageBgDesktopUrl;
+  }
+  if (!incomingMedia.capaFrenteDesktopUrl) {
+    mergedMedia.capaFrenteDesktopUrl = DEFAULT_CUADRILLA_CONFIG.media.capaFrenteDesktopUrl;
+  }
+  if (!incomingMedia.pageBgMobileUrl) {
+    mergedMedia.pageBgMobileUrl = DEFAULT_CUADRILLA_CONFIG.media.pageBgMobileUrl;
+  }
+  if (!incomingMedia.capaFrenteMobileUrl) {
+    mergedMedia.capaFrenteMobileUrl = DEFAULT_CUADRILLA_CONFIG.media.capaFrenteMobileUrl;
   }
 
   return {

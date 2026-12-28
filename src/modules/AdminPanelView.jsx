@@ -17,11 +17,16 @@ import {
   RefreshCw,
   Layers,
   Sparkles,
+  Monitor,
+  Smartphone,
+  ArrowUpDown,
 } from 'lucide-react';
 import { FIREBASE_CONFIG, PORTAL_ID } from '../config/firebaseConfig';
 
-const IMGUR_CAPA_INFERIOR = 'https://i.imgur.com/1fUPaz9.png';
-const IMGUR_CAPA_FRENTE = 'https://i.imgur.com/rbXBtW9.png';
+const PRESET_WEB_FONDO = 'https://i.imgur.com/s7kHJWr.png';
+const PRESET_WEB_FRENTE = 'https://i.imgur.com/J8lblxj.png';
+const PRESET_MOVIL_FONDO = 'https://i.imgur.com/zjDAPys.png';
+const PRESET_MOVIL_FRENTE = 'https://i.imgur.com/n1x3onb.png';
 
 function compressImageFile(file, maxWidth = 1360, quality = 0.78, keepAlpha = false) {
   return new Promise((resolve, reject) => {
@@ -36,7 +41,6 @@ function compressImageFile(file, maxWidth = 1360, quality = 0.78, keepAlpha = fa
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-        // WebP conserva transparencia intacta con peso muy reducido para Firestore
         const mime = keepAlpha ? 'image/webp' : 'image/jpeg';
         let result = canvas.toDataURL(mime, quality);
         if (result.length > 850000) {
@@ -119,40 +123,55 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
     }
   };
 
-  const aplicarCapasOficiales = () => {
+  const aplicarCuatroCapasOficiales = () => {
     setForm((prev) => ({
       ...prev,
       media: {
         ...prev.media,
-        pageBgUrl: IMGUR_CAPA_INFERIOR,
-        heroBgUrl: IMGUR_CAPA_INFERIOR,
-        pageBgOpacity: 0.92,
-        capaFrenteUrl: IMGUR_CAPA_FRENTE,
+        pageBgDesktopUrl: PRESET_WEB_FONDO,
+        capaFrenteDesktopUrl: PRESET_WEB_FRENTE,
+        pageBgMobileUrl: PRESET_MOVIL_FONDO,
+        capaFrenteMobileUrl: PRESET_MOVIL_FRENTE,
+        pageBgOpacity: 0.94,
         capaFrenteOpacity: 0.98,
         capaFrenteActiva: true,
-        capaFrenteModo: prev.media.capaFrenteModo || 'bajo-header',
         particulasDoradas: true,
       },
     }));
-    notify('Capas oficiales cargadas. Presiona "Guardar en Nube" para aplicarlas.');
+    notify('4 capas oficiales (Web y Celular) cargadas. Presiona "Guardar en Nube".');
+  };
+
+  const intercambiarPar = (fondoKey, frenteKey, etiqueta) => {
+    setForm((prev) => ({
+      ...prev,
+      media: {
+        ...prev.media,
+        [fondoKey]: prev.media[frenteKey],
+        [frenteKey]: prev.media[fondoKey],
+      },
+    }));
+    notify('Capas intercambiadas en ' + etiqueta + '. Pulsa "Guardar en Nube" para aplicar.');
   };
 
   const handleImageUpload = async (field, file) => {
     if (!file) return;
     try {
-      const keepAlpha = field === 'logoUrl' || field === 'capaFrenteUrl';
-      const maxW = field === 'logoUrl' ? 550 : 1360;
+      const keepAlpha =
+        field === 'logoUrl' ||
+        field === 'capaFrenteDesktopUrl' ||
+        field === 'capaFrenteMobileUrl';
+      const maxW = field === 'logoUrl' ? 550 : field.includes('Mobile') ? 960 : 1360;
       const dataUrl = await compressImageFile(
         file,
         maxW,
-        keepAlpha ? 0.85 : 0.75,
+        keepAlpha ? 0.85 : 0.76,
         keepAlpha
       );
       setForm((prev) => ({
         ...prev,
         media: { ...prev.media, [field]: dataUrl },
       }));
-      notify('Imagen optimizada (con transparencia conservada si aplica). Pulsa "Guardar en Nube".');
+      notify('Imagen optimizada para Firebase. Pulsa "Guardar en Nube" para publicarla.');
     } catch {
       notify('No se pudo procesar la imagen seleccionada.', 'error');
     }
@@ -341,7 +360,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
       {/* Pestañas internas del Panel */}
       <div className="flex flex-wrap gap-2">
         {[
-          { id: 'fondos', label: 'Capas, Fondos e Identidad', icon: Layers },
+          { id: 'fondos', label: 'Capas Web / Celular', icon: Layers },
           { id: 'cuadrilla', label: 'La Cuadrilla (' + form.danzantes.length + ')', icon: Users },
           { id: 'mayordomia', label: 'Mayordomía (' + (form.mayordomia || []).length + ')', icon: Crown },
           { id: 'programa', label: 'Programa 2027', icon: Calendar },
@@ -365,214 +384,315 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
         })}
       </div>
 
-      {/* TAB 1: SISTEMA DE CAPAS VISUALES + IDENTIDAD */}
+      {/* TAB 1: CAPAS SEPARADAS WEB Y CELULAR + IDENTIDAD */}
       {tab === 'fondos' && (
         <div className="space-y-6">
-          {/* Bloque principal: Capa Inferior + Capa Frente con vista previa en vivo */}
-          <div className="glass-morado rounded-2xl p-6 space-y-5">
+          <div className="glass-morado rounded-2xl p-6 space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
                   <Layers className="w-5 h-5" />
-                  Escenario en Capas (Capa Inferior + Texto + Capa Frente)
+                  Escenario por Dispositivo (Web y Celular por separado)
                 </h3>
                 <p className="text-xs text-purple-200/80 mt-0.5">
-                  El texto pasa por encima de la <b>Capa Inferior</b> y por detrás de la <b>Capa Frente (transparente)</b>.
+                  Cada pantalla carga únicamente sus 2 imágenes dedicadas (Capa Inferior atrás y Capa Frente transparente adelante).
                 </p>
               </div>
               <button
                 type="button"
-                onClick={aplicarCapasOficiales}
+                onClick={aplicarCuatroCapasOficiales}
                 className="px-3.5 py-2 rounded-xl bg-yellow-400/15 border border-yellow-400/45 text-yellow-200 text-xs font-semibold hover:bg-yellow-400/25 flex items-center gap-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5" />
-                Cargar Capas Imgur Oficiales
+                Cargar 4 Capas Oficiales
               </button>
             </div>
 
-            <div className="grid lg:grid-cols-12 gap-5 items-start">
-              {/* Vista previa combinada en vivo */}
-              <div className="lg:col-span-5 space-y-3">
-                <div className="relative aspect-video rounded-xl overflow-hidden border border-yellow-400/40 bg-[#160424] shadow-xl">
-                  {form.media.pageBgUrl && (
+            <div className="grid lg:grid-cols-2 gap-6">
+              {/* BLOQUE A: VERSIÓN WEB (COMPUTADORA) */}
+              <div className="p-5 rounded-2xl bg-purple-950/70 border border-yellow-500/35 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-festiva text-base font-bold text-yellow-300 flex items-center gap-2">
+                    <Monitor className="w-5 h-5 text-teal-300" />
+                    Versión Web (Computadora)
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      intercambiarPar('pageBgDesktopUrl', 'capaFrenteDesktopUrl', 'Versión Web')
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-purple-900/80 border border-yellow-500/30 text-[11px] text-yellow-200 hover:bg-purple-800 flex items-center gap-1"
+                    title="Intercambiar Capa Inferior y Capa Frente en Web"
+                  >
+                    <ArrowUpDown className="w-3 h-3" />
+                    Intercambiar
+                  </button>
+                </div>
+
+                {/* Vista previa 16:9 */}
+                <div className="relative aspect-video rounded-xl overflow-hidden border border-yellow-400/40 bg-[#160424] shadow-lg">
+                  {form.media.pageBgDesktopUrl && (
                     <img
-                      src={form.media.pageBgUrl}
-                      alt="Capa Inferior"
+                      src={form.media.pageBgDesktopUrl}
+                      alt="Fondo Web"
                       referrerPolicy="no-referrer"
-                      style={{ opacity: form.media.pageBgOpacity ?? 0.92 }}
+                      style={{ opacity: form.media.pageBgOpacity ?? 0.94 }}
                       className="absolute inset-0 w-full h-full object-cover"
                     />
                   )}
-                  <div className="absolute inset-0 flex items-center justify-center p-4">
-                    <div className="px-4 py-2 rounded-lg bg-purple-950/75 border border-yellow-400/40 backdrop-blur-sm text-center">
-                      <p className="font-festiva text-xs font-bold text-yellow-300">
-                        TEXTO DEL PORTAL (CAPA MEDIA)
-                      </p>
-                      <p className="text-[10px] text-purple-200/85">
-                        Se desliza entre el fondo y las flores
-                      </p>
-                    </div>
+                  <div className="absolute inset-0 flex items-center justify-center p-3">
+                    <span className="px-3 py-1 rounded bg-purple-950/75 border border-yellow-400/40 text-[10px] font-bold text-yellow-200">
+                      TEXTO WEB (16:9)
+                    </span>
                   </div>
-                  {form.media.capaFrenteActiva !== false && form.media.capaFrenteUrl && (
+                  {form.media.capaFrenteActiva !== false && form.media.capaFrenteDesktopUrl && (
                     <img
-                      src={form.media.capaFrenteUrl}
-                      alt="Capa Frente"
+                      src={form.media.capaFrenteDesktopUrl}
+                      alt="Frente Web"
                       referrerPolicy="no-referrer"
                       style={{ opacity: form.media.capaFrenteOpacity ?? 0.98 }}
-                      className="absolute inset-0 w-full h-full object-fill pointer-events-none"
+                      className="absolute inset-0 w-full h-full object-cover pointer-events-none"
                     />
                   )}
                 </div>
 
-                {/* Controles rápidos del escenario */}
-                <div className="p-3.5 rounded-xl bg-purple-950/75 border border-yellow-500/25 space-y-3">
-                  <label className="flex items-center justify-between text-xs text-purple-100 cursor-pointer">
-                    <span className="font-semibold text-yellow-200">Activar Capa Frente (Flores)</span>
-                    <input
-                      type="checkbox"
-                      checked={form.media.capaFrenteActiva !== false}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          media: { ...form.media, capaFrenteActiva: e.target.checked },
-                        })
-                      }
-                      className="accent-yellow-400 w-4 h-4"
-                    />
-                  </label>
-
-                  <label className="flex items-center justify-between text-xs text-purple-100 cursor-pointer">
-                    <span className="font-semibold text-yellow-200">Brillo dorado y lluvia de estrellas</span>
-                    <input
-                      type="checkbox"
-                      checked={form.media.particulasDoradas !== false}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          media: { ...form.media, particulasDoradas: e.target.checked },
-                        })
-                      }
-                      className="accent-yellow-400 w-4 h-4"
-                    />
-                  </label>
-
-                  <div>
-                    <label className="text-[11px] text-purple-200 block mb-1">
-                      Posición de Capa Frente
-                    </label>
-                    <select
-                      value={form.media.capaFrenteModo || 'bajo-header'}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          media: { ...form.media, capaFrenteModo: e.target.value },
-                        })
-                      }
-                      className="w-full px-3 py-1.5 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
-                    >
-                      <option value="bajo-header">Debajo de la cabecera (recomendado)</option>
-                      <option value="pantalla-completa">Pantalla completa (encima de esquinas superiores)</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* Inputs de Capa Inferior y Capa Frente */}
-              <div className="lg:col-span-7 space-y-4">
                 {[
-                  {
-                    key: 'pageBgUrl',
-                    opacityKey: 'pageBgOpacity',
-                    defaultOpacity: 0.92,
-                    label: '1. Capa Inferior (Fondo completo — atrás del texto)',
-                    hint: 'Cielo amatista, nubes o fondo general del portal.',
-                  },
-                  {
-                    key: 'capaFrenteUrl',
-                    opacityKey: 'capaFrenteOpacity',
-                    defaultOpacity: 0.98,
-                    label: '2. Capa Frente (Diseño en PNG transparente — delante del texto)',
-                    hint: 'Rosas, azucenas y filigranas doradas con centro transparente.',
-                  },
-                ].map((layer) => (
-                  <div
-                    key={layer.key}
-                    className="p-4 rounded-xl bg-purple-950/75 border border-yellow-500/30 space-y-3"
-                  >
-                    <div>
-                      <label className="text-xs font-bold text-yellow-300 block">
-                        {layer.label}
-                      </label>
-                      <p className="text-[11px] text-purple-200/75">{layer.hint}</p>
-                    </div>
-
-                    <div className="flex items-center gap-3">
+                  { key: 'pageBgDesktopUrl', label: 'Capa Inferior Web (Fondo atrás)' },
+                  { key: 'capaFrenteDesktopUrl', label: 'Capa Frente Web (Transparente adelante)' },
+                ].map((field) => (
+                  <div key={field.key} className="space-y-1.5">
+                    <label className="text-xs font-semibold text-purple-100 block">
+                      {field.label}
+                    </label>
+                    <div className="flex items-center gap-2.5">
                       <img
-                        src={form.media[layer.key]}
-                        alt={layer.label}
+                        src={form.media[field.key]}
+                        alt={field.label}
                         referrerPolicy="no-referrer"
-                        className="w-16 h-12 rounded-lg object-cover border border-yellow-400/40 bg-[#1a052c] shrink-0"
+                        className="w-14 h-10 rounded-lg object-cover border border-yellow-400/35 bg-[#1a052c] shrink-0"
                       />
-                      <div className="flex-1 space-y-2">
-                        <input
-                          type="text"
-                          value={
-                            (form.media[layer.key] || '').startsWith('data:image/')
-                              ? '[Imagen subida y guardada en Firebase]'
-                              : form.media[layer.key] || ''
-                          }
-                          onChange={(e) =>
-                            setForm({
-                              ...form,
-                              media: { ...form.media, [layer.key]: e.target.value },
-                            })
-                          }
-                          placeholder="https://i.imgur.com/..."
-                          className="w-full px-3 py-1.5 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
-                        />
-                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-500/20 border border-teal-400/45 text-teal-200 text-[11px] font-semibold cursor-pointer hover:bg-teal-500/30">
-                          <Upload className="w-3.5 h-3.5" />
-                          Subir desde PC
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => handleImageUpload(layer.key, e.target.files?.[0])}
-                          />
-                        </label>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between text-[11px] text-purple-200 mb-1">
-                        <span className="flex items-center gap-1">
-                          <Sliders className="w-3 h-3 text-yellow-300" />
-                          Intensidad / Opacidad
-                        </span>
-                        <span className="font-mono text-teal-300">
-                          {Math.round((form.media[layer.opacityKey] ?? layer.defaultOpacity) * 100)}%
-                        </span>
-                      </div>
                       <input
-                        type="range"
-                        min="0"
-                        max="1"
-                        step="0.02"
-                        value={form.media[layer.opacityKey] ?? layer.defaultOpacity}
+                        type="text"
+                        value={
+                          (form.media[field.key] || '').startsWith('data:image/')
+                            ? '[Imagen Web subida en Firebase]'
+                            : form.media[field.key] || ''
+                        }
                         onChange={(e) =>
                           setForm({
                             ...form,
-                            media: {
-                              ...form.media,
-                              [layer.opacityKey]: parseFloat(e.target.value),
-                            },
+                            media: { ...form.media, [field.key]: e.target.value },
                           })
                         }
-                        className="w-full accent-yellow-400"
+                        placeholder="https://i.imgur.com/..."
+                        className="flex-1 px-2.5 py-1.5 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
                       />
+                      <label className="p-2 rounded-lg bg-teal-500/20 border border-teal-400/45 text-teal-200 cursor-pointer hover:bg-teal-500/30 shrink-0" title="Subir desde PC">
+                        <Upload className="w-3.5 h-3.5" />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleImageUpload(field.key, e.target.files?.[0])}
+                        />
+                      </label>
                     </div>
                   </div>
                 ))}
+              </div>
+
+              {/* BLOQUE B: VERSIÓN CELULAR (MÓVIL) */}
+              <div className="p-5 rounded-2xl bg-purple-950/70 border border-teal-400/35 space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h4 className="font-festiva text-base font-bold text-teal-300 flex items-center gap-2">
+                    <Smartphone className="w-5 h-5 text-yellow-300" />
+                    Versión Celular (Móvil)
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      intercambiarPar('pageBgMobileUrl', 'capaFrenteMobileUrl', 'Versión Celular')
+                    }
+                    className="px-2.5 py-1 rounded-lg bg-purple-900/80 border border-teal-400/35 text-[11px] text-teal-200 hover:bg-purple-800 flex items-center gap-1"
+                    title="Intercambiar Capa Inferior y Capa Frente en Celular"
+                  >
+                    <ArrowUpDown className="w-3 h-3" />
+                    Intercambiar
+                  </button>
+                </div>
+
+                {/* Vista previa 9:16 compacta */}
+                <div className="flex justify-center">
+                  <div className="relative w-36 aspect-[9/16] rounded-2xl overflow-hidden border-2 border-teal-400/50 bg-[#160424] shadow-lg">
+                    {form.media.pageBgMobileUrl && (
+                      <img
+                        src={form.media.pageBgMobileUrl}
+                        alt="Fondo Celular"
+                        referrerPolicy="no-referrer"
+                        style={{ opacity: form.media.pageBgOpacity ?? 0.94 }}
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                    )}
+                    <div className="absolute inset-0 flex items-center justify-center p-2 text-center">
+                      <span className="px-2 py-1 rounded bg-purple-950/75 border border-yellow-400/40 text-[9px] font-bold text-yellow-200">
+                        MÓVIL 9:16
+                      </span>
+                    </div>
+                    {form.media.capaFrenteActiva !== false && form.media.capaFrenteMobileUrl && (
+                      <img
+                        src={form.media.capaFrenteMobileUrl}
+                        alt="Frente Celular"
+                        referrerPolicy="no-referrer"
+                        style={{ opacity: form.media.capaFrenteOpacity ?? 0.98 }}
+                        className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                      />
+                    )}
+                  </div>
+                </div>
+
+                {[
+                  { key: 'pageBgMobileUrl', label: 'Capa Inferior Celular (Fondo atrás)' },
+                  { key: 'capaFrenteMobileUrl', label: 'Capa Frente Celular (Transparente adelante)' },
+                ].map((field) => (
+                  <div key={field.key} className="space-y-1.5">
+                    <label className="text-xs font-semibold text-purple-100 block">
+                      {field.label}
+                    </label>
+                    <div className="flex items-center gap-2.5">
+                      <img
+                        src={form.media[field.key]}
+                        alt={field.label}
+                        referrerPolicy="no-referrer"
+                        className="w-10 h-14 rounded-lg object-cover border border-teal-400/35 bg-[#1a052c] shrink-0"
+                      />
+                      <input
+                        type="text"
+                        value={
+                          (form.media[field.key] || '').startsWith('data:image/')
+                            ? '[Imagen Celular subida en Firebase]'
+                            : form.media[field.key] || ''
+                        }
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            media: { ...form.media, [field.key]: e.target.value },
+                          })
+                        }
+                        placeholder="https://i.imgur.com/..."
+                        className="flex-1 px-2.5 py-1.5 rounded-lg bg-purple-950 border border-teal-400/35 text-xs text-white"
+                      />
+                      <label className="p-2 rounded-lg bg-teal-500/20 border border-teal-400/45 text-teal-200 cursor-pointer hover:bg-teal-500/30 shrink-0" title="Subir desde PC">
+                        <Upload className="w-3.5 h-3.5" />
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleImageUpload(field.key, e.target.files?.[0])}
+                        />
+                      </label>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Controles globales de intensidad y efectos */}
+            <div className="grid md:grid-cols-3 gap-4 pt-2 border-t border-yellow-500/20">
+              <div className="p-3.5 rounded-xl bg-purple-950/75 border border-yellow-500/25 space-y-2.5">
+                <label className="flex items-center justify-between text-xs text-purple-100 cursor-pointer">
+                  <span className="font-semibold text-yellow-200">Activar Capa Frente</span>
+                  <input
+                    type="checkbox"
+                    checked={form.media.capaFrenteActiva !== false}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        media: { ...form.media, capaFrenteActiva: e.target.checked },
+                      })
+                    }
+                    className="accent-yellow-400 w-4 h-4"
+                  />
+                </label>
+                <label className="flex items-center justify-between text-xs text-purple-100 cursor-pointer">
+                  <span className="font-semibold text-yellow-200">Onda dorada y estrellas</span>
+                  <input
+                    type="checkbox"
+                    checked={form.media.particulasDoradas !== false}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        media: { ...form.media, particulasDoradas: e.target.checked },
+                      })
+                    }
+                    className="accent-yellow-400 w-4 h-4"
+                  />
+                </label>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-purple-950/75 border border-yellow-500/25 space-y-2">
+                <div className="flex items-center justify-between text-[11px] text-purple-200">
+                  <span className="flex items-center gap-1">
+                    <Sliders className="w-3 h-3 text-yellow-300" />
+                    Opacidad Fondo
+                  </span>
+                  <span className="font-mono text-teal-300">
+                    {Math.round((form.media.pageBgOpacity ?? 0.94) * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.02"
+                  value={form.media.pageBgOpacity ?? 0.94}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      media: { ...form.media, pageBgOpacity: parseFloat(e.target.value) },
+                    })
+                  }
+                  className="w-full accent-yellow-400"
+                />
+
+                <div className="flex items-center justify-between text-[11px] text-purple-200 pt-1">
+                  <span>Opacidad Frente</span>
+                  <span className="font-mono text-teal-300">
+                    {Math.round((form.media.capaFrenteOpacity ?? 0.98) * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.02"
+                  value={form.media.capaFrenteOpacity ?? 0.98}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      media: { ...form.media, capaFrenteOpacity: parseFloat(e.target.value) },
+                    })
+                  }
+                  className="w-full accent-yellow-400"
+                />
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-purple-950/75 border border-yellow-500/25 flex flex-col justify-center">
+                <label className="text-xs font-semibold text-yellow-200 block mb-2">
+                  Posición de Capa Frente
+                </label>
+                <select
+                  value={form.media.capaFrenteModo || 'bajo-header'}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      media: { ...form.media, capaFrenteModo: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
+                >
+                  <option value="bajo-header">Debajo de la cabecera (recomendado)</option>
+                  <option value="pantalla-completa">Pantalla completa (desde el borde superior)</option>
+                </select>
               </div>
             </div>
           </div>

@@ -14,15 +14,21 @@ export const DEFAULT_CUADRILLA_CONFIG = {
 
   media: {
     logoUrl: '/images/logo-cuadrilla.png',
-    heroBgUrl: 'https://i.imgur.com/1fUPaz9.png',
-    pageBgUrl: 'https://i.imgur.com/1fUPaz9.png',
-    pageBgOpacity: 0.92,
-    capaFrenteUrl: 'https://i.imgur.com/rbXBtW9.png',
+    // Versión Web (Computadora)
+    pageBgDesktopUrl: 'https://i.imgur.com/s7kHJWr.png',
+    capaFrenteDesktopUrl: 'https://i.imgur.com/J8lblxj.png',
+    // Versión Celular (Móvil)
+    pageBgMobileUrl: 'https://i.imgur.com/zjDAPys.png',
+    capaFrenteMobileUrl: 'https://i.imgur.com/n1x3onb.png',
+    // Ajustes generales de capas y efectos
+    pageBgOpacity: 0.94,
     capaFrenteOpacity: 0.98,
     capaFrenteActiva: true,
     capaFrenteModo: 'bajo-header', // 'bajo-header' | 'pantalla-completa'
     particulasDoradas: true,
-    invitacionBgUrl: 'https://i.imgur.com/1fUPaz9.png',
+    // Compatibilidad e Invitaciones
+    heroBgUrl: 'https://i.imgur.com/s7kHJWr.png',
+    invitacionBgUrl: 'https://i.imgur.com/zjDAPys.png',
     programaPdfUrl: '',
   },
 
