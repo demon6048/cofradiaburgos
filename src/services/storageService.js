@@ -2,7 +2,7 @@ import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from 'firebase/fires
 import { DEFAULT_CUADRILLA_CONFIG } from '../config/cuadrillaConfig';
 import { db, IS_FIREBASE_READY, PORTAL_ID } from '../config/firebaseConfig';
 
-const STORAGE_KEY = 'cuadrilla_burgos_data_v5';
+const STORAGE_KEY = 'cuadrilla_burgos_data_v6';
 const CLOUD_ASSET_MARKER = '__CLOUD_ASSET__';
 const MEDIA_KEYS = [
   'logoUrl',
@@ -45,10 +45,21 @@ function mergeWithDefaults(partial = {}) {
     mergedMedia.invitacionBg3Url = DEFAULT_CUADRILLA_CONFIG.media.invitacionBg3Url;
   }
 
+  const mergedCreador = {
+    ...(DEFAULT_CUADRILLA_CONFIG.creador || {}),
+    ...(partial.creador || {}),
+  };
+
+  // Reemplazar automáticamente si quedó guardado el número de prueba anterior
+  if (!mergedCreador.whatsapp || mergedCreador.whatsapp === '51900000000') {
+    mergedCreador.whatsapp = '51989631010';
+    mergedCreador.telefonoVisible = '+51 989 631 010';
+  }
+
   return {
     ...DEFAULT_CUADRILLA_CONFIG,
     ...partial,
-    creador: { ...(DEFAULT_CUADRILLA_CONFIG.creador || {}), ...(partial.creador || {}) },
+    creador: mergedCreador,
     media: mergedMedia,
     theme: { ...DEFAULT_CUADRILLA_CONFIG.theme, ...(partial.theme || {}) },
   };

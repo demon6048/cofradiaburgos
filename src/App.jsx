@@ -50,6 +50,46 @@ export default function App() {
     document.title = data.nombre + ' | Negritos de Huánuco';
   }, [data]);
 
+  // Favicon dinámico: aplica automáticamente el escudo de la cuadrilla (o fallback SVG si falla)
+  useEffect(() => {
+    const logo = data.media?.logoUrl;
+    if (!logo) return;
+
+    const applyFavicon = (href, type) => {
+      let link = document.querySelector("link[rel='icon']");
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'icon';
+        document.head.appendChild(link);
+      }
+      if (type) link.type = type;
+      link.href = href;
+
+      let apple = document.querySelector("link[rel='apple-touch-icon']");
+      if (!apple) {
+        apple = document.createElement('link');
+        apple.rel = 'apple-touch-icon';
+        document.head.appendChild(apple);
+      }
+      apple.href = href;
+    };
+
+    const probe = new Image();
+    probe.referrerPolicy = 'no-referrer';
+    probe.onload = () => {
+      const mime = logo.startsWith('data:image/webp')
+        ? 'image/webp'
+        : logo.startsWith('data:image/jpeg')
+        ? 'image/jpeg'
+        : 'image/png';
+      applyFavicon(logo, mime);
+    };
+    probe.onerror = () => {
+      applyFavicon('/favicon.svg', 'image/svg+xml');
+    };
+    probe.src = logo;
+  }, [data.media?.logoUrl]);
+
   const handleSave = async (nextData) => {
     setData(nextData);
     return await saveCuadrillaDataCloud(nextData);
@@ -95,21 +135,17 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col relative">
-      {/* CAPA 1 (ATRÁS): Fondo de nubes + partículas doradas */}
       <CapaInferior media={data.media} />
 
       {loading && <Preloader data={data} onFinish={() => setLoading(false)} />}
 
-      {/* CABECERA (z-40) */}
       <Navbar data={data} activeTab={activeTab} onChangeTab={setActiveTab} />
 
-      {/* CAPA 2 (MEDIO): Contenido que se desliza entre las nubes y las flores */}
       <main className="flex-1 relative z-10">{renderView()}</main>
       <div className="relative z-10">
         <Footer data={data} onOpenAdmin={() => setActiveTab('admin')} />
       </div>
 
-      {/* CAPA 3 (FRENTE): Flores y filigranas en PNG transparente (no bloquea clics) */}
       <CapaFrente media={data.media} />
     </div>
   );

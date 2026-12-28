@@ -14,8 +14,8 @@ export const DEFAULT_CUADRILLA_CONFIG = {
 
   creador: {
     nombre: 'J. Vizcarra',
-    whatsapp: '51900000000',
-    telefonoVisible: '+51 900 000 000',
+    whatsapp: '51989631010',
+    telefonoVisible: '+51 989 631 010',
     cta: '¿Quieres una web así para tu cuadrilla? Contáctanos aquí',
   },
 

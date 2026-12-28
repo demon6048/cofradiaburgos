@@ -9,20 +9,22 @@ function formatPhoneDisplay(raw) {
   if (digits.length === 9) {
     return '+51 ' + digits.slice(0, 3) + ' ' + digits.slice(3, 6) + ' ' + digits.slice(6);
   }
-  return raw || '+51 900 000 000';
+  return raw || '+51 989 631 010';
 }
 
 function buildCreatorWaPhone(raw) {
   const digits = (raw || '').replace(/\D/g, '');
   if (digits.length === 9 && digits.startsWith('9')) return '51' + digits;
-  return digits;
+  return digits || '51989631010';
 }
 
 export default function Footer({ data, onOpenAdmin }) {
   const creadorNombre = data.creador?.nombre || 'J. Vizcarra';
-  const creadorRaw = data.creador?.whatsapp || '51900000000';
+  const rawFromData = data.creador?.whatsapp;
+  const creadorRaw =
+    !rawFromData || rawFromData === '51900000000' ? '51989631010' : rawFromData;
   const creadorWaPhone = buildCreatorWaPhone(creadorRaw);
-  const creadorDisplay = formatPhoneDisplay(data.creador?.telefonoVisible || creadorRaw);
+  const creadorDisplay = formatPhoneDisplay(creadorRaw);
   const creadorCta =
     data.creador?.cta || '¿Quieres una web así para tu cuadrilla? Contáctanos aquí';
 
@@ -34,9 +36,8 @@ export default function Footer({ data, onOpenAdmin }) {
       ' y me gustaría cotizar una web para mi cuadrilla de Negritos de Huánuco.'
   );
 
-  const creadorWaHref = creadorWaPhone
-    ? 'https://api.whatsapp.com/send?phone=' + creadorWaPhone + '&text=' + mensajeCotizacion
-    : 'https://api.whatsapp.com/send?text=' + mensajeCotizacion;
+  const creadorWaHref =
+    'https://api.whatsapp.com/send?phone=' + creadorWaPhone + '&text=' + mensajeCotizacion;
 
   return (
     <footer className="mt-16 border-t border-yellow-500/25 bg-[#11031c]/95 backdrop-blur-md pb-20 md:pb-12">
@@ -79,7 +80,7 @@ export default function Footer({ data, onOpenAdmin }) {
         </div>
       </div>
 
-      {/* Franja de Créditos y Contacto Comercial del Creador */}
+      {/* Franja de Créditos y Contacto Comercial */}
       <div className="border-t border-yellow-500/20 bg-[#0b0114]/90">
         <div className="max-w-5xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
           <div className="space-y-1">

@@ -889,7 +889,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                     </label>
                     <input
                       type="text"
-                      value={form.creador?.whatsapp || '51900000000'}
+                      value={form.creador?.whatsapp || '51989631010'}
                       onChange={(e) =>
                         setForm({
                           ...form,
