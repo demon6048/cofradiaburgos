@@ -10,6 +10,9 @@ import {
   Link2,
   Check,
   Copy,
+  ChevronDown,
+  ChevronUp,
+  Image as ImageIcon,
 } from 'lucide-react';
 import {
   INVITACION_LAYOUT,
@@ -19,7 +22,8 @@ import {
   pickRandomIndex,
 } from '../config/invitacionPresets';
 
-function getDefaultWebUrl() {
+function getDefaultWebUrl(configuredUrl) {
+  if (configuredUrl) return configuredUrl;
   if (typeof window === 'undefined') return 'https://cofradiaburgos.vercel.app';
   const host = window.location.hostname || '';
   if (host === 'localhost' || host === '127.0.0.1') {
@@ -53,8 +57,7 @@ function wrapLines(ctx, text, maxWidth, maxLines = 6) {
       lines.push(line);
       line = words[i];
       if (lines.length === maxLines - 1) {
-        const rest = words.slice(i).join(' ');
-        line = rest;
+        line = words.slice(i).join(' ');
         break;
       }
     } else {
@@ -79,7 +82,6 @@ function drawGuideOverlay(ctx) {
   const { width: W, height: H, zones } = INVITACION_LAYOUT;
   ctx.save();
 
-  // Zonas de margen WhatsApp (arriba y abajo)
   ctx.fillStyle = 'rgba(244, 63, 94, 0.22)';
   ctx.fillRect(0, zones.safeTop.y, W, zones.safeTop.h);
   ctx.fillRect(0, zones.safeBottom.y, W, zones.safeBottom.h);
@@ -100,7 +102,6 @@ function drawGuideOverlay(ctx) {
   ctx.fillText(zones.safeTop.label, W / 2, 78);
   ctx.fillText(zones.safeBottom.label, W / 2, zones.safeBottom.y + 84);
 
-  // Cajas de medidas exactas
   const drawBox = (z, strokeColor, fillColor) => {
     ctx.fillStyle = fillColor;
     ctx.fillRect(z.x, z.y, z.w, z.h);
@@ -123,7 +124,6 @@ function drawGuideOverlay(ctx) {
   drawBox(zones.pasaje, '#a78bfa', 'rgba(167, 139, 250, 0.12)');
   drawBox(zones.pie, '#4ade80', 'rgba(74, 222, 128, 0.10)');
 
-  // Línea central vertical de simetría
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
   ctx.lineWidth = 2;
   ctx.setLineDash([8, 12]);
@@ -138,6 +138,40 @@ function drawGuideOverlay(ctx) {
 export default function InvitacionCanvas({ data }) {
   const canvasRef = useRef(null);
 
+  const modelos = useMemo(
+    () => [
+      {
+        id: 1,
+        nombre: data.media?.invitacionBg1Nombre || 'Modelo 1 • Imperial',
+        url:
+          data.media?.invitacionBg1Url ||
+          data.media?.invitacionBgUrl ||
+          data.media?.pageBgMobileUrl ||
+          '',
+      },
+      {
+        id: 2,
+        nombre: data.media?.invitacionBg2Nombre || 'Modelo 2 • Gala Dorada',
+        url:
+          data.media?.invitacionBg2Url ||
+          data.media?.pageBgDesktopUrl ||
+          data.media?.pageBgMobileUrl ||
+          '',
+      },
+      {
+        id: 3,
+        nombre: data.media?.invitacionBg3Nombre || 'Modelo 3 • Devoción 2027',
+        url:
+          data.media?.invitacionBg3Url ||
+          data.media?.pageBgMobileUrl ||
+          data.media?.pageBgDesktopUrl ||
+          '',
+      },
+    ],
+    [data.media]
+  );
+
+  const [modeloIdx, setModeloIdx] = useState(0);
   const [invitado, setInvitado] = useState('Familia y Amigos Devotos');
   const [msgIdx, setMsgIdx] = useState(() => pickRandomIndex(MENSAJES_INVITACION.length));
   const [pasajeIdx, setPasajeIdx] = useState(() => pickRandomIndex(PASAJES_FE.length));
@@ -146,25 +180,39 @@ export default function InvitacionCanvas({ data }) {
   const [fechaTexto, setFechaTexto] = useState(
     '05 AL 09 DE ENERO ' + data.anioFestividad + ' • ' + (data.ciudad || 'Huánuco - Perú')
   );
-  const [webUrl, setWebUrl] = useState(() => getDefaultWebUrl());
+  const [webUrl, setWebUrl] = useState(() => getDefaultWebUrl(data.media?.invitacionWebUrl));
 
-  // Opciones visuales y calibración para tu propio diseño de fondo 1080x1920
+  // Opciones visuales sincronizadas con el Panel Admin (y ajustables en vivo)
   const [usarFondoImagen, setUsarFondoImagen] = useState(true);
   const [fondoTemporal, setFondoTemporal] = useState('');
-  const [mostrarEscudo, setMostrarEscudo] = useState(true);
-  const [mostrarCajas, setMostrarCajas] = useState(true);
+  const [mostrarEscudo, setMostrarEscudo] = useState(
+    () => data.media?.invitacionMostrarEscudo !== false
+  );
+  const [mostrarCajas, setMostrarCajas] = useState(
+    () => data.media?.invitacionMostrarCajas !== false
+  );
   const [mostrarGuia, setMostrarGuia] = useState(false);
+  const [verCalibracion, setVerCalibracion] = useState(false);
   const [waPreviewIdx, setWaPreviewIdx] = useState(() =>
     pickRandomIndex(PLANTILLAS_WHATSAPP.length)
   );
   const [copiado, setCopiado] = useState(false);
   const [aviso, setAviso] = useState('');
 
-  const fondoActivo =
-    fondoTemporal ||
-    data.media.invitacionBgUrl ||
-    data.media.pageBgMobileUrl ||
-    data.media.pageBgDesktopUrl;
+  useEffect(() => {
+    if (data.media?.invitacionWebUrl) {
+      setWebUrl(data.media.invitacionWebUrl);
+    }
+    setMostrarEscudo(data.media?.invitacionMostrarEscudo !== false);
+    setMostrarCajas(data.media?.invitacionMostrarCajas !== false);
+  }, [
+    data.media?.invitacionWebUrl,
+    data.media?.invitacionMostrarEscudo,
+    data.media?.invitacionMostrarCajas,
+  ]);
+
+  const modeloActual = modelos[modeloIdx] || modelos[0];
+  const fondoActivo = fondoTemporal || modeloActual.url;
 
   const displayHost = useMemo(() => {
     return (webUrl || '').replace(/^https?:\/\//i, '').replace(/\/$/, '');
@@ -181,7 +229,7 @@ export default function InvitacionCanvas({ data }) {
       pasajeRef: pasaje.ref,
       fecha: fechaTexto,
       local: data.localInstitucional || 'Jr. Huallayco N° 866 (frente al Mercado Nuevo)',
-      webUrl: webUrl || getDefaultWebUrl(),
+      webUrl: webUrl || getDefaultWebUrl(data.media?.invitacionWebUrl),
     });
   }, [data, invitado, mensaje, pasaje, fechaTexto, webUrl, waPreviewIdx]);
 
@@ -203,13 +251,21 @@ export default function InvitacionCanvas({ data }) {
     setWaPreviewIdx((prev) => pickRandomIndex(PLANTILLAS_WHATSAPP.length, prev));
   };
 
+  const handleSelectModelo = (idx) => {
+    setModeloIdx(idx);
+    setFondoTemporal('');
+    setUsarFondoImagen(true);
+  };
+
   const handleProbarFondoLocal = (file) => {
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       setFondoTemporal(reader.result);
       setUsarFondoImagen(true);
-      setAviso('Vista previa cargada. Si calza bien, súbela luego en el Panel de Control para guardarla en Firebase.');
+      setAviso(
+        'Vista previa cargada. Si calza bien, súbela en Panel de Control → pestaña "Invitaciones (3)" para guardarla en Firebase.'
+      );
     };
     reader.readAsDataURL(file);
   };
@@ -225,6 +281,7 @@ export default function InvitacionCanvas({ data }) {
         if (!src) return resolve(null);
         const img = new Image();
         img.crossOrigin = 'anonymous';
+        img.referrerPolicy = 'no-referrer';
         img.onload = () => resolve(img);
         img.onerror = () => resolve(null);
         img.src = src;
@@ -234,7 +291,6 @@ export default function InvitacionCanvas({ data }) {
       mostrarEscudo ? loadImg(data.media.logoUrl) : Promise.resolve(null),
       usarFondoImagen ? loadImg(fondoActivo) : Promise.resolve(null),
     ]).then(([logoImg, bgImg]) => {
-      // 1. Base degradada morado imperial
       const grad = ctx.createLinearGradient(0, 0, 0, H);
       grad.addColorStop(0, data.theme.primaryDark || '#160424');
       grad.addColorStop(0.5, data.theme.primary || '#3b0764');
@@ -242,28 +298,25 @@ export default function InvitacionCanvas({ data }) {
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, W, H);
 
-      // 2. Fondo editable 1080x1920
       if (bgImg) {
         const scale = Math.max(W / bgImg.width, H / bgImg.height);
         const nw = bgImg.width * scale;
         const nh = bgImg.height * scale;
         ctx.drawImage(bgImg, (W - nw) / 2, (H - nh) / 2, nw, nh);
 
-        // Velo suave en la parte media-baja para asegurar lectura nítida sobre cualquier arte
         const shade = ctx.createLinearGradient(0, 620, 0, H);
-        shade.addColorStop(0, 'rgba(18, 3, 32, 0.18)');
-        shade.addColorStop(0.35, 'rgba(20, 4, 36, 0.52)');
+        shade.addColorStop(0, 'rgba(18, 3, 32, 0.16)');
+        shade.addColorStop(0.35, 'rgba(20, 4, 36, 0.5)');
         shade.addColorStop(1, 'rgba(14, 2, 26, 0.78)');
         ctx.fillStyle = shade;
         ctx.fillRect(0, 620, W, H - 620);
       }
 
-      // Marco fino dorado decorativo (solo si NO se está viendo solo fondo personalizado o para dar acabado)
       ctx.strokeStyle = 'rgba(229, 185, 76, 0.65)';
       ctx.lineWidth = 4;
       ctx.strokeRect(32, 32, W - 64, H - 64);
 
-      // ZONA 1: Escudo centrado dentro de 140 - 660px (opcional)
+      // ZONA 1: Escudo (opcional)
       if (logoImg && mostrarEscudo) {
         const maxSize = 440;
         const ratio = Math.min(maxSize / logoImg.width, maxSize / logoImg.height);
@@ -284,7 +337,7 @@ export default function InvitacionCanvas({ data }) {
 
       ctx.textAlign = 'center';
 
-      // ZONA 2: Título institucional (685 - 855px)
+      // ZONA 2: Título institucional
       ctx.fillStyle = data.theme.accent || '#00bfa5';
       ctx.font = 'bold 28px Montserrat, sans-serif';
       ctx.fillText(
@@ -306,7 +359,7 @@ export default function InvitacionCanvas({ data }) {
         2
       );
 
-      // ZONA 3: Caja de Invitado (885 - 1055px)
+      // ZONA 3: Invitado
       if (mostrarCajas) {
         ctx.save();
         drawRoundedRect(ctx, zones.invitado.x, zones.invitado.y, zones.invitado.w, zones.invitado.h, 24);
@@ -331,7 +384,7 @@ export default function InvitacionCanvas({ data }) {
         zones.invitado.w - 60
       );
 
-      // ZONA 4: Caja de Mensaje (1085 - 1325px)
+      // ZONA 4: Mensaje de invitación
       if (mostrarCajas) {
         ctx.save();
         drawRoundedRect(ctx, zones.mensaje.x, zones.mensaje.y, zones.mensaje.w, zones.mensaje.h, 24);
@@ -356,7 +409,7 @@ export default function InvitacionCanvas({ data }) {
         5
       );
 
-      // ZONA 5: Pasaje Bíblico / Reflexión de Fe (1355 - 1545px)
+      // ZONA 5: Pasaje bíblico / reflexión de fe
       if (mostrarCajas) {
         ctx.save();
         drawRoundedRect(ctx, zones.pasaje.x, zones.pasaje.y, zones.pasaje.w, zones.pasaje.h, 22);
@@ -385,7 +438,7 @@ export default function InvitacionCanvas({ data }) {
       ctx.font = 'bold 22px Montserrat, sans-serif';
       ctx.fillText('— ' + pasaje.ref + ' —', W / 2, zones.pasaje.y + zones.pasaje.h - 24);
 
-      // ZONA 6: Fechas, Local y Link de la Web para publicidad (1575 - 1765px)
+      // ZONA 6: Fechas, local y enlace público
       ctx.fillStyle = data.theme.gold || '#e5b94c';
       ctx.font = 'bold 31px Cinzel, Georgia, serif';
       ctx.fillText(fechaTexto, W / 2, zones.pie.y + 42, zones.pie.w - 20);
@@ -399,7 +452,6 @@ export default function InvitacionCanvas({ data }) {
         zones.pie.w - 30
       );
 
-      // Pastilla dorada con el enlace del portal
       const pillW = 740;
       const pillH = 58;
       const pillX = (W - pillW) / 2;
@@ -422,7 +474,6 @@ export default function InvitacionCanvas({ data }) {
         pillW - 40
       );
 
-      // Si está activo el Modo Guía, dibujar las medidas encima
       if (mostrarGuia) {
         drawGuideOverlay(ctx);
       }
@@ -446,11 +497,14 @@ export default function InvitacionCanvas({ data }) {
     if (!canvas) return;
     try {
       const link = document.createElement('a');
-      link.download = 'invitacion-estado-whatsapp-' + (data.id || 'burgos') + '.png';
+      link.download =
+        'invitacion-modelo-' + (modeloIdx + 1) + '-' + (data.id || 'burgos') + '.png';
       link.href = canvas.toDataURL('image/png');
       link.click();
     } catch {
-      setAviso('No se pudo exportar por restricción CORS de la imagen externa. Usa Imgur o sube la imagen desde tu PC.');
+      setAviso(
+        'No se pudo exportar por restricción CORS de la imagen externa. Usa Imgur o sube la imagen desde tu PC en el Panel de Control.'
+      );
     }
   };
 
@@ -470,7 +524,6 @@ export default function InvitacionCanvas({ data }) {
   };
 
   const abrirWhatsapp = () => {
-    // Rota al siguiente formato aleatorio para que cada envío sea distinto
     const nextWa = pickRandomIndex(PLANTILLAS_WHATSAPP.length, waPreviewIdx);
     const fn = PLANTILLAS_WHATSAPP[nextWa] || PLANTILLAS_WHATSAPP[0];
     setWaPreviewIdx(nextWa);
@@ -484,7 +537,7 @@ export default function InvitacionCanvas({ data }) {
       pasajeRef: pasaje.ref,
       fecha: fechaTexto,
       local: data.localInstitucional || 'Jr. Huallayco N° 866 (frente al Mercado Nuevo)',
-      webUrl: webUrl || getDefaultWebUrl(),
+      webUrl: webUrl || getDefaultWebUrl(data.media?.invitacionWebUrl),
     });
 
     window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
@@ -494,7 +547,7 @@ export default function InvitacionCanvas({ data }) {
     const canvas = canvasRef.current;
     if (!canvas || !navigator.share) {
       descargarTarjeta();
-      setAviso('Tu navegador descargó la imagen. Ahora compártela en tu Estado de WhatsApp.');
+      setAviso('Se descargó la tarjeta en tu equipo. Ahora compártela en tu Estado de WhatsApp.');
       return;
     }
 
@@ -534,7 +587,7 @@ export default function InvitacionCanvas({ data }) {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-teal-300 flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-yellow-300"/>
+            <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
             Formato Estado de WhatsApp • 1080 × 1920 px (9:16)
           </p>
           <h2 className="font-festiva text-3xl md:text-4xl font-bold text-yellow-300 mt-1">
@@ -547,8 +600,8 @@ export default function InvitacionCanvas({ data }) {
           onClick={mezclarTodo}
           className="px-4 py-2.5 rounded-xl bg-yellow-400/15 border border-yellow-400/50 text-yellow-200 text-xs font-bold uppercase tracking-wider hover:bg-yellow-400/25 flex items-center gap-2 self-start"
         >
-          <Shuffle className="w-4 h-4"/>
-          Generar combinación aleatoria
+          <Shuffle className="w-4 h-4" />
+          Mensaje y pasaje aleatorio
         </button>
       </div>
 
@@ -559,12 +612,66 @@ export default function InvitacionCanvas({ data }) {
       )}
 
       <div className="grid lg:grid-cols-12 gap-8 items-start">
-        {/* PANEL DE EDICIÓN Y CONTROLES */}
+        {/* COLUMNA IZQUIERDA: SELECTOR DE 3 MODELOS + PERSONALIZACIÓN */}
         <div className="lg:col-span-6 space-y-5">
+          {/* SELECTOR DE 3 MODELOS DE TARJETA */}
+          <div className="glass-morado rounded-2xl p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <label className="text-xs uppercase tracking-wider text-yellow-300 font-bold flex items-center gap-2">
+                <ImageIcon className="w-4 h-4 text-teal-300" />
+                1. Elige el modelo de tu tarjeta
+              </label>
+              <span className="text-[11px] text-teal-300 font-semibold">
+                {fondoTemporal ? 'Prueba local' : modeloActual.nombre}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              {modelos.map((m, idx) => {
+                const active = !fondoTemporal && modeloIdx === idx;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => handleSelectModelo(idx)}
+                    className={
+                      'group relative rounded-xl overflow-hidden border-2 transition-all text-left ' +
+                      (active
+                        ? 'border-yellow-400 ring-2 ring-yellow-400/40 scale-[1.02] shadow-[0_0_20px_rgba(229,185,76,0.35)]'
+                        : 'border-purple-500/35 hover:border-yellow-400/60 opacity-85 hover:opacity-100')
+                    }
+                  >
+                    <div className="aspect-[9/14] w-full bg-[#1a052c] relative overflow-hidden">
+                      {m.url && (
+                        <img
+                          src={m.url}
+                          alt={m.nombre}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      )}
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/60 to-transparent p-2">
+                        <p className="text-[10px] sm:text-[11px] font-bold text-yellow-200 leading-tight line-clamp-2">
+                          {m.nombre}
+                        </p>
+                      </div>
+                      {active && (
+                        <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-yellow-400 text-[#1c052b] flex items-center justify-center shadow">
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* FORMULARIO DE PERSONALIZACIÓN */}
           <div className="glass-morado rounded-2xl p-6 space-y-4">
             <div>
               <label className="text-xs uppercase tracking-wider text-yellow-300 font-semibold block mb-1.5">
-                Nombre del Invitado o Familia
+                2. Nombre del Invitado o Familia
               </label>
               <input
                 type="text"
@@ -578,14 +685,14 @@ export default function InvitacionCanvas({ data }) {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs uppercase tracking-wider text-yellow-300 font-semibold">
-                  Mensaje de Invitación (05 al 09 de enero)
+                  3. Mensaje de Invitación (05 al 09 de enero)
                 </label>
                 <button
                   type="button"
                   onClick={mezclarMensaje}
                   className="text-[11px] text-teal-300 hover:text-teal-200 flex items-center gap-1 font-semibold"
                 >
-                  <Shuffle className="w-3 h-3"/>
+                  <Shuffle className="w-3 h-3" />
                   Otro mensaje
                 </button>
               </div>
@@ -600,14 +707,14 @@ export default function InvitacionCanvas({ data }) {
             <div>
               <div className="flex items-center justify-between mb-1.5">
                 <label className="text-xs uppercase tracking-wider text-teal-300 font-semibold">
-                  Pasaje Bíblico / Reflexión de Fe
+                  4. Pasaje Bíblico / Reflexión de Fe
                 </label>
                 <button
                   type="button"
                   onClick={mezclarPasaje}
                   className="text-[11px] text-yellow-300 hover:text-yellow-200 flex items-center gap-1 font-semibold"
                 >
-                  <Shuffle className="w-3 h-3"/>
+                  <Shuffle className="w-3 h-3" />
                   Otro pasaje
                 </button>
               </div>
@@ -615,7 +722,7 @@ export default function InvitacionCanvas({ data }) {
                 rows={2}
                 value={pasaje.texto}
                 onChange={(e) => setPasaje({ ...pasaje, texto: e.target.value })}
-                className="w-full px-3.5 py-2 rounded-xl bg-purple-950/90 border border-teal-400/35 text-xs sm:text-sm text-white focus:outline-none focus:border-teal-300"
+                className="w-full px-3.5 py-2.5 rounded-xl bg-purple-950/90 border border-teal-400/35 text-xs sm:text-sm text-white focus:outline-none focus:border-teal-300"
               />
               <input
                 type="text"
@@ -639,8 +746,8 @@ export default function InvitacionCanvas({ data }) {
               </div>
               <div>
                 <label className="text-xs uppercase tracking-wider text-yellow-300 font-semibold flex items-center gap-1 mb-1.5">
-                  <Link2 className="w-3.5 h-3.5"/>
-                  Link de tu Página Web
+                  <Link2 className="w-3.5 h-3.5" />
+                  Link de la Página Web
                 </label>
                 <input
                   type="text"
@@ -651,15 +758,15 @@ export default function InvitacionCanvas({ data }) {
               </div>
             </div>
 
-            {/* Botones principales de descarga y WhatsApp */}
+            {/* BOTONES DE DESCARGA Y WHATSAPP */}
             <div className="grid sm:grid-cols-2 gap-3 pt-2">
               <button
                 type="button"
                 onClick={descargarTarjeta}
                 className="btn-dorado py-3 px-4 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2"
               >
-                <Download className="w-4 h-4"/>
-                Descargar Imagen 9:16
+                <Download className="w-4 h-4" />
+                Descargar Tarjeta 9:16
               </button>
 
               <button
@@ -667,7 +774,7 @@ export default function InvitacionCanvas({ data }) {
                 onClick={abrirWhatsapp}
                 className="py-3 px-4 rounded-xl text-xs font-bold uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center justify-center gap-2 transition"
               >
-                <MessageCircle className="w-4 h-4"/>
+                <MessageCircle className="w-4 h-4" />
                 Enviar por WhatsApp
               </button>
             </div>
@@ -678,7 +785,7 @@ export default function InvitacionCanvas({ data }) {
                 onClick={compartirNativoMovil}
                 className="py-2.5 px-4 rounded-xl border border-teal-400/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold flex items-center justify-center gap-2 transition"
               >
-                <Share2 className="w-4 h-4"/>
+                <Share2 className="w-4 h-4" />
                 Compartir Imagen + Link (Móvil)
               </button>
 
@@ -687,101 +794,116 @@ export default function InvitacionCanvas({ data }) {
                 onClick={copiarMensajeWhatsapp}
                 className="py-2.5 px-4 rounded-xl border border-yellow-500/40 bg-purple-950/75 hover:bg-purple-900/75 text-yellow-200 text-xs font-semibold flex items-center justify-center gap-2 transition"
               >
-                {copiado ? <Check className="w-4 h-4 text-emerald-300"/> : <Copy className="w-4 h-4"/>}
+                {copiado ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
                 {copiado ? 'Texto copiado' : 'Copiar texto WhatsApp'}
               </button>
             </div>
           </div>
 
-          {/* HERRAMIENTAS DE DISEÑO Y CALIBRACIÓN DE FONDO */}
-          <div className="glass-morado rounded-2xl p-5 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="font-festiva text-sm font-bold text-yellow-300 flex items-center gap-2">
-                <Grid className="w-4 h-4 text-teal-300"/>
-                Calibración para tu Fondo Personalizado (1080 × 1920)
-              </h3>
-              <button
-                type="button"
-                onClick={descargarPlantillaGuia}
-                className="px-3 py-1.5 rounded-lg bg-teal-500/20 border border-teal-400/45 text-teal-200 text-[11px] font-semibold hover:bg-teal-500/30 flex items-center gap-1.5"
-              >
-                <Download className="w-3.5 h-3.5"/>
-                Descargar Guía PNG
-              </button>
-            </div>
-
-            <div className="grid sm:grid-cols-2 gap-2.5 text-xs text-purple-100">
-              <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-purple-950/60 border border-purple-500/25">
-                <input
-                  type="checkbox"
-                  checked={mostrarGuia}
-                  onChange={(e) => setMostrarGuia(e.target.checked)}
-                  className="accent-teal-400 w-4 h-4"
-                />
-                <span>Ver cajas de medidas (Guía)</span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-purple-950/60 border border-purple-500/25">
-                <input
-                  type="checkbox"
-                  checked={mostrarEscudo}
-                  onChange={(e) => setMostrarEscudo(e.target.checked)}
-                  className="accent-yellow-400 w-4 h-4"
-                />
-                <span>Mostrar escudo en Zona 1</span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-purple-950/60 border border-purple-500/25">
-                <input
-                  type="checkbox"
-                  checked={mostrarCajas}
-                  onChange={(e) => setMostrarCajas(e.target.checked)}
-                  className="accent-yellow-400 w-4 h-4"
-                />
-                <span>Cajas oscuras detrás del texto</span>
-              </label>
-
-              <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-purple-950/60 border border-purple-500/25">
-                <input
-                  type="checkbox"
-                  checked={usarFondoImagen}
-                  onChange={(e) => setUsarFondoImagen(e.target.checked)}
-                  className="accent-yellow-400 w-4 h-4"
-                />
-                <span>Usar fondo de imagen</span>
-              </label>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-yellow-400/15 border border-yellow-400/45 text-yellow-200 text-xs font-semibold cursor-pointer hover:bg-yellow-400/25">
-                <Upload className="w-3.5 h-3.5"/>
-                Probar mi fondo 1080×1920 desde PC
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => handleProbarFondoLocal(e.target.files?.[0])}
-                />
-              </label>
-              {fondoTemporal && (
-                <button
-                  type="button"
-                  onClick={() => setFondoTemporal('')}
-                  className="text-xs text-rose-300 underline"
-                >
-                  Quitar vista previa local
-                </button>
+          {/* HERRAMIENTAS DE DISEÑO Y CALIBRACIÓN (PLEGABLE) */}
+          <div className="glass-morado rounded-2xl overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setVerCalibracion(!verCalibracion)}
+              className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-purple-950/40 transition"
+            >
+              <span className="font-festiva text-xs sm:text-sm font-bold text-yellow-300 flex items-center gap-2">
+                <Grid className="w-4 h-4 text-teal-300" />
+                Herramientas de Diseño y Guía de Medidas (1080 × 1920)
+              </span>
+              {verCalibracion ? (
+                <ChevronUp className="w-4 h-4 text-yellow-300" />
+              ) : (
+                <ChevronDown className="w-4 h-4 text-yellow-300" />
               )}
-            </div>
+            </button>
+
+            {verCalibracion && (
+              <div className="px-5 pb-5 pt-1 space-y-3.5 border-t border-yellow-500/20">
+                <div className="grid sm:grid-cols-2 gap-2.5 text-xs text-purple-100 pt-2">
+                  <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-purple-950/60 border border-purple-500/25">
+                    <input
+                      type="checkbox"
+                      checked={mostrarGuia}
+                      onChange={(e) => setMostrarGuia(e.target.checked)}
+                      className="accent-teal-400 w-4 h-4"
+                    />
+                    <span>Ver cajas de medidas (Guía)</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-purple-950/60 border border-purple-500/25">
+                    <input
+                      type="checkbox"
+                      checked={mostrarEscudo}
+                      onChange={(e) => setMostrarEscudo(e.target.checked)}
+                      className="accent-yellow-400 w-4 h-4"
+                    />
+                    <span>Mostrar escudo en Zona 1</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-purple-950/60 border border-purple-500/25">
+                    <input
+                      type="checkbox"
+                      checked={mostrarCajas}
+                      onChange={(e) => setMostrarCajas(e.target.checked)}
+                      className="accent-yellow-400 w-4 h-4"
+                    />
+                    <span>Cajas oscuras detrás del texto</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-purple-950/60 border border-purple-500/25">
+                    <input
+                      type="checkbox"
+                      checked={usarFondoImagen}
+                      onChange={(e) => setUsarFondoImagen(e.target.checked)}
+                      className="accent-yellow-400 w-4 h-4"
+                    />
+                    <span>Usar fondo de imagen</span>
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={descargarPlantillaGuia}
+                    className="px-3.5 py-2 rounded-xl bg-teal-500/20 border border-teal-400/45 text-teal-200 text-xs font-semibold hover:bg-teal-500/30 flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Descargar Guía PNG
+                  </button>
+
+                  <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-yellow-400/15 border border-yellow-400/45 text-yellow-200 text-xs font-semibold cursor-pointer hover:bg-yellow-400/25">
+                    <Upload className="w-3.5 h-3.5" />
+                    Probar diseño 1080×1920 desde PC
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleProbarFondoLocal(e.target.files?.[0])}
+                    />
+                  </label>
+
+                  {fondoTemporal && (
+                    <button
+                      type="button"
+                      onClick={() => setFondoTemporal('')}
+                      className="text-xs text-rose-300 underline"
+                    >
+                      Volver a los 3 modelos
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* VISTA PREVIA 9:16 ESTADO DE WHATSAPP */}
+        {/* COLUMNA DERECHA: VISTA PREVIA 9:16 ESTADO DE WHATSAPP */}
         <div className="lg:col-span-6 flex flex-col items-center">
           <div className="glass-morado p-3 sm:p-4 rounded-[2rem] w-full max-w-[360px] shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
             <div className="flex items-center justify-between px-2 pb-2 text-[10px] uppercase tracking-widest text-purple-200/80">
-              <span>Vista Estado WhatsApp</span>
-              <span className="text-teal-300 font-mono">1080 × 1920 px</span>
+              <span>{fondoTemporal ? 'Prueba Local' : modeloActual.nombre}</span>
+              <span className="text-teal-300 font-mono">1080 × 1920</span>
             </div>
             <canvas
               ref={canvasRef}
@@ -791,7 +913,7 @@ export default function InvitacionCanvas({ data }) {
             />
           </div>
           <p className="text-[11px] text-purple-200/80 text-center mt-3 max-w-sm">
-            Activa <b>"Ver cajas de medidas"</b> o descarga la <b>Guía PNG</b> para diseñar tu propio fondo en Photoshop/Canva con calce exacto.
+            Listo para colgar entero en tu <b>Estado de WhatsApp</b> o enviarlo por chat con el enlace del portal.
           </p>
         </div>
       </div>

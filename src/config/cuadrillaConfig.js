@@ -24,9 +24,19 @@ export const DEFAULT_CUADRILLA_CONFIG = {
     pageBgOpacity: 0.94,
     capaFrenteOpacity: 0.98,
     capaFrenteActiva: true,
-    capaFrenteModo: 'bajo-header', // 'bajo-header' | 'pantalla-completa'
+    capaFrenteModo: 'bajo-header',
     particulasDoradas: true,
-    // Compatibilidad e Invitaciones
+    // 3 Modelos de Tarjeta de Invitación (1080 x 1920 px)
+    invitacionBg1Nombre: 'Modelo 1 • Imperial',
+    invitacionBg1Url: 'https://i.imgur.com/zjDAPys.png',
+    invitacionBg2Nombre: 'Modelo 2 • Gala Dorada',
+    invitacionBg2Url: 'https://i.imgur.com/1fUPaz9.png',
+    invitacionBg3Nombre: 'Modelo 3 • Devoción 2027',
+    invitacionBg3Url: 'https://i.imgur.com/s7kHJWr.png',
+    invitacionMostrarEscudo: true,
+    invitacionMostrarCajas: true,
+    invitacionWebUrl: 'https://cofradiaburgos.vercel.app',
+    // Compatibilidad
     heroBgUrl: 'https://i.imgur.com/s7kHJWr.png',
     invitacionBgUrl: 'https://i.imgur.com/zjDAPys.png',
     programaPdfUrl: '',

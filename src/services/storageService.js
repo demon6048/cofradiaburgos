@@ -2,7 +2,7 @@ import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from 'firebase/fires
 import { DEFAULT_CUADRILLA_CONFIG } from '../config/cuadrillaConfig';
 import { db, IS_FIREBASE_READY, PORTAL_ID } from '../config/firebaseConfig';
 
-const STORAGE_KEY = 'cuadrilla_burgos_data_v4';
+const STORAGE_KEY = 'cuadrilla_burgos_data_v5';
 const CLOUD_ASSET_MARKER = '__CLOUD_ASSET__';
 const MEDIA_KEYS = [
   'logoUrl',
@@ -12,13 +12,15 @@ const MEDIA_KEYS = [
   'pageBgMobileUrl',
   'capaFrenteMobileUrl',
   'invitacionBgUrl',
+  'invitacionBg1Url',
+  'invitacionBg2Url',
+  'invitacionBg3Url',
 ];
 
 function mergeWithDefaults(partial = {}) {
   const incomingMedia = partial.media || {};
   const mergedMedia = { ...DEFAULT_CUADRILLA_CONFIG.media, ...incomingMedia };
 
-  // Migrar automáticamente documentos antiguos a las 4 capas Web/Celular
   if (!incomingMedia.pageBgDesktopUrl) {
     mergedMedia.pageBgDesktopUrl = DEFAULT_CUADRILLA_CONFIG.media.pageBgDesktopUrl;
   }
@@ -30,6 +32,18 @@ function mergeWithDefaults(partial = {}) {
   }
   if (!incomingMedia.capaFrenteMobileUrl) {
     mergedMedia.capaFrenteMobileUrl = DEFAULT_CUADRILLA_CONFIG.media.capaFrenteMobileUrl;
+  }
+
+  // Migración suave hacia los 3 modelos de invitación
+  if (!incomingMedia.invitacionBg1Url) {
+    mergedMedia.invitacionBg1Url =
+      incomingMedia.invitacionBgUrl || DEFAULT_CUADRILLA_CONFIG.media.invitacionBg1Url;
+  }
+  if (!incomingMedia.invitacionBg2Url) {
+    mergedMedia.invitacionBg2Url = DEFAULT_CUADRILLA_CONFIG.media.invitacionBg2Url;
+  }
+  if (!incomingMedia.invitacionBg3Url) {
+    mergedMedia.invitacionBg3Url = DEFAULT_CUADRILLA_CONFIG.media.invitacionBg3Url;
   }
 
   return {
