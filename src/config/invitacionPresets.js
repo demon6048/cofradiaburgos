@@ -1,31 +1,41 @@
-// Coordenadas calibradas sobre el arte 1080 x 1920 px (solo 3 zonas de texto limpio)
+// Coordenadas calibradas al píxel sobre el arte 1080 x 1920 px
 export const INVITACION_LAYOUT = {
   width: 1080,
   height: 1920,
   zones: {
-    // 1. Dentro de la cinta morada con bordes dorados
+    // Arriba de la cinta morada (entre "FESTIVIDAD 2027" y el borde dorado superior de la cinta)
+    devocion: {
+      x: 160,
+      y: 896,
+      w: 760,
+      h: 48,
+      baselineY: 932,
+      label: 'ZONA 1A: "Con especial devoción para:" (arriba de la cinta)',
+    },
+    // Interior exacto de la cinta morada (solo el nombre, centrado y grande)
     cintaNombre: {
       x: 120,
-      y: 932,
+      y: 956,
       w: 840,
-      h: 104,
-      label: 'ZONA 1: CINTA MORADA — NOMBRE (932 - 1036px)',
+      h: 78,
+      centerY: 997,
+      label: 'ZONA 1B: NOMBRE EN CINTA MORADA (956 - 1034px)',
     },
-    // 2. Espacio libre debajo de la cinta y arriba del separador dorado
+    // Espacio libre debajo de la cinta y arriba del separador dorado
     mensaje: {
-      x: 110,
-      y: 1066,
-      w: 860,
-      h: 236,
-      label: 'ZONA 2: MENSAJE DE INVITACIÓN (1066 - 1302px)',
+      x: 105,
+      y: 1068,
+      w: 870,
+      h: 232,
+      label: 'ZONA 2: MENSAJE DE INVITACIÓN (1068 - 1300px)',
     },
-    // 3. Espacio libre debajo del separador dorado y arriba de las fechas del diseño
+    // Espacio libre debajo del separador dorado y arriba de las fechas del diseño
     pasaje: {
-      x: 110,
+      x: 105,
       y: 1380,
-      w: 860,
-      h: 172,
-      label: 'ZONA 3: MENSAJE BÍBLICO / FE (1380 - 1552px)',
+      w: 870,
+      h: 174,
+      label: 'ZONA 3: MENSAJE BÍBLICO / FE (1380 - 1554px)',
     },
   },
 };
@@ -41,7 +51,6 @@ export const MENSAJES_INVITACION = [
   'Ven a sentir el orgullo de nuestra cultura y la bendición del Rey Burguitos. ¡Tu presencia hará aún más especial nuestra festividad!',
 ];
 
-// Reflexiones originales inspiradas en pasajes de fe, danza, alegría y hermandad
 export const PASAJES_FE = [
   {
     ref: 'Salmos 150:4',

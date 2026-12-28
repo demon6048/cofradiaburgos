@@ -56,7 +56,7 @@ function wrapLines(ctx, text, maxWidth, maxLines = 5) {
 function drawCenteredWrappedText(ctx, text, centerX, boxY, boxH, maxWidth, lineHeight, maxLines = 5) {
   const lines = wrapLines(ctx, text, maxWidth, maxLines);
   const totalHeight = lines.length * lineHeight;
-  let startY = boxY + (boxH - totalHeight) / 2 + lineHeight * 0.78;
+  let startY = boxY + (boxH - totalHeight) / 2 + lineHeight * 0.76;
   lines.forEach((ln) => {
     ctx.fillText(ln, centerX, startY, maxWidth);
     startY += lineHeight;
@@ -71,16 +71,18 @@ function drawGuideOverlay(ctx) {
     ctx.fillStyle = fill;
     ctx.fillRect(z.x, z.y, z.w, z.h);
     ctx.strokeStyle = color;
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.5;
     ctx.setLineDash([12, 8]);
     ctx.strokeRect(z.x, z.y, z.w, z.h);
     ctx.setLineDash([]);
     ctx.fillStyle = color;
-    ctx.font = 'bold 18px Montserrat, sans-serif';
+    ctx.font = 'bold 17px Montserrat, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(z.label, z.x + 10, z.y - 8);
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillText(z.label, z.x + 8, z.y - 6);
   };
 
+  drawBox(zones.devocion, '#2dd4bf', 'rgba(45, 212, 191, 0.14)');
   drawBox(zones.cintaNombre, '#38bdf8', 'rgba(56, 189, 248, 0.14)');
   drawBox(zones.mensaje, '#f472b6', 'rgba(244, 114, 182, 0.12)');
   drawBox(zones.pasaje, '#fde047', 'rgba(253, 224, 71, 0.12)');
@@ -139,16 +141,41 @@ export default function InvitacionCanvas({ data }) {
   const [mensaje, setMensaje] = useState(() => MENSAJES_INVITACION[msgIdx]);
   const [pasaje, setPasaje] = useState(() => PASAJES_FE[pasajeIdx]);
 
-  // Herramientas opcionales de prueba local / guía (plegadas por defecto)
   const [fondoTemporal, setFondoTemporal] = useState('');
   const [mostrarGuia, setMostrarGuia] = useState(false);
   const [verCalibracion, setVerCalibracion] = useState(false);
+  const [fontsLoaded, setFontsLoaded] = useState(false);
 
   const [waPreviewIdx, setWaPreviewIdx] = useState(() =>
     pickRandomIndex(PLANTILLAS_WHATSAPP.length)
   );
   const [copiado, setCopiado] = useState(false);
   const [aviso, setAviso] = useState('');
+
+  // Asegurar que las fuentes virreinales estén listas antes de pintar en Canvas
+  useEffect(() => {
+    let active = true;
+    if (document.fonts && document.fonts.load) {
+      Promise.all([
+        document.fonts.load('400 44px "Great Vibes"'),
+        document.fonts.load('700 56px "Playfair Display"'),
+        document.fonts.load('600 42px "Cormorant Garamond"'),
+        document.fonts.load('italic 600 36px "Cormorant Garamond"'),
+        document.fonts.load('600 22px "Cinzel"'),
+      ])
+        .then(() => {
+          if (active) setFontsLoaded(true);
+        })
+        .catch(() => {
+          if (active) setFontsLoaded(true);
+        });
+    } else {
+      setFontsLoaded(true);
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const modeloActual = modelos[modeloIdx] || modelos[0];
   const fondoActivo = fondoTemporal || modeloActual.url;
@@ -210,11 +237,9 @@ export default function InvitacionCanvas({ data }) {
     const { width: W, height: H, zones } = INVITACION_LAYOUT;
 
     const drawAll = (bgImg) => {
-      // Base morada solo mientras carga o si falta imagen
       ctx.fillStyle = data.theme.primaryDark || '#160424';
       ctx.fillRect(0, 0, W, H);
 
-      // Imagen de fondo completa SIN velos, SIN marcos, SIN logo y SIN fechas extra
       if (bgImg) {
         const scale = Math.max(W / bgImg.width, H / bgImg.height);
         const nw = bgImg.width * scale;
@@ -224,34 +249,62 @@ export default function InvitacionCanvas({ data }) {
 
       ctx.textAlign = 'center';
 
-      // 1. ZONA CINTA MORADA: "Con especial devoción para:" + Nombre (sin recuadro)
+      // 1A. "Con especial devoción para:" ARRIBA DE LA CINTA en caligrafía Great Vibes
       ctx.save();
-      ctx.shadowColor = 'rgba(12, 2, 24, 0.9)';
+      ctx.textBaseline = 'alphabetic';
+      ctx.shadowColor = 'rgba(14, 2, 26, 0.95)';
       ctx.shadowBlur = 10;
       ctx.shadowOffsetY = 2;
 
-      ctx.fillStyle = '#fde68a';
-      ctx.font = '600 22px Montserrat, sans-serif';
-      ctx.fillText('Con especial devoción para:', W / 2, zones.cintaNombre.y + 34);
+      const devGrad = ctx.createLinearGradient(0, zones.devocion.y, 0, zones.devocion.baselineY);
+      devGrad.addColorStop(0, '#fff7d6');
+      devGrad.addColorStop(0.55, '#f6d365');
+      devGrad.addColorStop(1, '#e0a938');
 
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 44px Cinzel, Georgia, serif';
-      ctx.fillText(
-        invitado || 'Familia y Amigos Devotos',
-        W / 2,
-        zones.cintaNombre.y + 84,
-        zones.cintaNombre.w - 30
-      );
+      ctx.fillStyle = devGrad;
+      ctx.font = '400 44px "Great Vibes", cursive';
+      ctx.fillText('Con especial devoción para:', W / 2, zones.devocion.baselineY);
       ctx.restore();
 
-      // 2. ZONA MENSAJE DE INVITACIÓN (libre entre cinta y separador dorado, sin recuadro)
+      // 1B. NOMBRE AL CENTRO EXACTO DE LA CINTA MORADA (más grande, Mayúsculas y Minúsculas)
       ctx.save();
-      ctx.shadowColor = 'rgba(12, 2, 24, 0.92)';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(10, 1, 20, 0.95)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 3;
+
+      const nombreTexto = (invitado || 'Familia y Amigos Devotos').trim();
+      const maxNombreWidth = zones.cintaNombre.w - 36;
+      let fontSize = 58;
+      ctx.font = '700 ' + fontSize + 'px "Playfair Display", Georgia, serif';
+      while (ctx.measureText(nombreTexto).width > maxNombreWidth && fontSize > 34) {
+        fontSize -= 2;
+        ctx.font = '700 ' + fontSize + 'px "Playfair Display", Georgia, serif';
+      }
+
+      const nameGrad = ctx.createLinearGradient(
+        0,
+        zones.cintaNombre.centerY - 28,
+        0,
+        zones.cintaNombre.centerY + 28
+      );
+      nameGrad.addColorStop(0, '#ffffff');
+      nameGrad.addColorStop(0.68, '#fff7dc');
+      nameGrad.addColorStop(1, '#f3d078');
+
+      ctx.fillStyle = nameGrad;
+      ctx.fillText(nombreTexto, W / 2, zones.cintaNombre.centerY, maxNombreWidth);
+      ctx.restore();
+
+      // 2. MENSAJE DE INVITACIÓN en serif virreinal (Cormorant Garamond SemiBold)
+      ctx.save();
+      ctx.textBaseline = 'alphabetic';
+      ctx.shadowColor = 'rgba(10, 2, 22, 0.95)';
       ctx.shadowBlur = 12;
       ctx.shadowOffsetY = 2;
 
       ctx.fillStyle = '#fdf4ff';
-      ctx.font = '500 34px Montserrat, sans-serif';
+      ctx.font = '600 43px "Cormorant Garamond", Georgia, serif';
       drawCenteredWrappedText(
         ctx,
         mensaje,
@@ -259,19 +312,20 @@ export default function InvitacionCanvas({ data }) {
         zones.mensaje.y,
         zones.mensaje.h,
         zones.mensaje.w,
-        48,
+        52,
         5
       );
       ctx.restore();
 
-      // 3. ZONA MENSAJE BÍBLICO / FE (debajo del separador dorado y arriba de las fechas, sin recuadro)
+      // 3. MENSAJE BÍBLICO / FE en cursiva virreinal elegante (Cormorant Garamond Italic)
       ctx.save();
-      ctx.shadowColor = 'rgba(12, 2, 24, 0.92)';
+      ctx.textBaseline = 'alphabetic';
+      ctx.shadowColor = 'rgba(10, 2, 22, 0.95)';
       ctx.shadowBlur = 10;
       ctx.shadowOffsetY = 2;
 
-      ctx.fillStyle = '#fde68a';
-      ctx.font = 'italic 28px Georgia, serif';
+      ctx.fillStyle = '#fae19c';
+      ctx.font = 'italic 600 37px "Cormorant Garamond", Georgia, serif';
       drawCenteredWrappedText(
         ctx,
         '“' + (pasaje.texto || '') + '”',
@@ -279,13 +333,13 @@ export default function InvitacionCanvas({ data }) {
         zones.pasaje.y,
         zones.pasaje.h - 42,
         zones.pasaje.w,
-        38,
+        44,
         3
       );
 
       if (pasaje.ref) {
         ctx.fillStyle = '#f3e8ff';
-        ctx.font = '600 22px Montserrat, sans-serif';
+        ctx.font = '600 22px "Cinzel", Georgia, serif';
         ctx.fillText('— ' + pasaje.ref + ' —', W / 2, zones.pasaje.y + zones.pasaje.h - 10);
       }
       ctx.restore();
@@ -306,7 +360,7 @@ export default function InvitacionCanvas({ data }) {
     img.onload = () => drawAll(img);
     img.onerror = () => drawAll(null);
     img.src = fondoActivo;
-  }, [data, invitado, mensaje, pasaje, fondoActivo, mostrarGuia]);
+  }, [data, invitado, mensaje, pasaje, fondoActivo, mostrarGuia, fontsLoaded]);
 
   const descargarTarjeta = () => {
     const canvas = canvasRef.current;
@@ -387,7 +441,7 @@ export default function InvitacionCanvas({ data }) {
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
         <div>
           <p className="text-xs uppercase tracking-[0.3em] text-teal-300 flex items-center gap-2">
-            <Sparkles className="w-3.5 h-3.5 text-yellow-300"/>
+            <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
             Formato Estado de WhatsApp • 1080 × 1920 px (9:16)
           </p>
           <h2 className="font-festiva text-3xl md:text-4xl font-bold text-yellow-300 mt-1">
@@ -400,7 +454,7 @@ export default function InvitacionCanvas({ data }) {
           onClick={mezclarTodo}
           className="px-4 py-2.5 rounded-xl bg-yellow-400/15 border border-yellow-400/50 text-yellow-200 text-xs font-bold uppercase tracking-wider hover:bg-yellow-400/25 flex items-center gap-2 self-start"
         >
-          <Shuffle className="w-4 h-4"/>
+          <Shuffle className="w-4 h-4" />
           Mensaje y pasaje aleatorio
         </button>
       </div>
@@ -412,13 +466,12 @@ export default function InvitacionCanvas({ data }) {
       )}
 
       <div className="grid lg:grid-cols-12 gap-8 items-start">
-        {/* COLUMNA IZQUIERDA: 3 MODELOS + 3 CAMPOS LIMPIOS */}
         <div className="lg:col-span-6 space-y-5">
           {/* SELECTOR DE 3 MODELOS */}
           <div className="glass-morado rounded-2xl p-5 space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-xs uppercase tracking-wider text-yellow-300 font-bold flex items-center gap-2">
-                <ImageIcon className="w-4 h-4 text-teal-300"/>
+                <ImageIcon className="w-4 h-4 text-teal-300" />
                 1. Elige el modelo de tu tarjeta
               </label>
               <span className="text-[11px] text-teal-300 font-semibold">
@@ -457,7 +510,7 @@ export default function InvitacionCanvas({ data }) {
                       </div>
                       {active && (
                         <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-yellow-400 text-[#1c052b] flex items-center justify-center shadow">
-                          <Check className="w-3.5 h-3.5 stroke-[3]"/>
+                          <Check className="w-3.5 h-3.5 stroke-[3]" />
                         </span>
                       )}
                     </div>
@@ -467,7 +520,7 @@ export default function InvitacionCanvas({ data }) {
             </div>
           </div>
 
-          {/* FORMULARIO: SOLO NOMBRE, MENSAJE Y PASAJE BÍBLICO */}
+          {/* FORMULARIO: NOMBRE, MENSAJE Y PASAJE */}
           <div className="glass-morado rounded-2xl p-6 space-y-4">
             <div>
               <label className="text-xs uppercase tracking-wider text-yellow-300 font-semibold block mb-1.5">
@@ -477,7 +530,7 @@ export default function InvitacionCanvas({ data }) {
                 type="text"
                 value={invitado}
                 onChange={(e) => setInvitado(e.target.value)}
-                placeholder="Ej. Familia Pérez Rodríguez"
+                placeholder="Ej. José Vizcarra Ramírez"
                 className="w-full px-3.5 py-2.5 rounded-xl bg-purple-950/90 border border-yellow-500/35 text-sm text-white focus:outline-none focus:border-yellow-400"
               />
             </div>
@@ -492,7 +545,7 @@ export default function InvitacionCanvas({ data }) {
                   onClick={mezclarMensaje}
                   className="text-[11px] text-teal-300 hover:text-teal-200 flex items-center gap-1 font-semibold"
                 >
-                  <Shuffle className="w-3 h-3"/>
+                  <Shuffle className="w-3 h-3" />
                   Otro mensaje
                 </button>
               </div>
@@ -514,7 +567,7 @@ export default function InvitacionCanvas({ data }) {
                   onClick={mezclarPasaje}
                   className="text-[11px] text-yellow-300 hover:text-yellow-200 flex items-center gap-1 font-semibold"
                 >
-                  <Shuffle className="w-3 h-3"/>
+                  <Shuffle className="w-3 h-3" />
                   Otro pasaje
                 </button>
               </div>
@@ -533,14 +586,13 @@ export default function InvitacionCanvas({ data }) {
               />
             </div>
 
-            {/* BOTONES DE DESCARGA Y WHATSAPP */}
             <div className="grid sm:grid-cols-2 gap-3 pt-2">
               <button
                 type="button"
                 onClick={descargarTarjeta}
                 className="btn-dorado py-3 px-4 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2"
               >
-                <Download className="w-4 h-4"/>
+                <Download className="w-4 h-4" />
                 Descargar Tarjeta 9:16
               </button>
 
@@ -549,7 +601,7 @@ export default function InvitacionCanvas({ data }) {
                 onClick={abrirWhatsapp}
                 className="py-3 px-4 rounded-xl text-xs font-bold uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center justify-center gap-2 transition"
               >
-                <MessageCircle className="w-4 h-4"/>
+                <MessageCircle className="w-4 h-4" />
                 Enviar por WhatsApp
               </button>
             </div>
@@ -560,7 +612,7 @@ export default function InvitacionCanvas({ data }) {
                 onClick={compartirNativoMovil}
                 className="py-2.5 px-4 rounded-xl border border-teal-400/50 bg-teal-500/15 hover:bg-teal-500/25 text-teal-200 text-xs font-semibold flex items-center justify-center gap-2 transition"
               >
-                <Share2 className="w-4 h-4"/>
+                <Share2 className="w-4 h-4" />
                 Compartir Imagen + Link (Móvil)
               </button>
 
@@ -569,13 +621,13 @@ export default function InvitacionCanvas({ data }) {
                 onClick={copiarMensajeWhatsapp}
                 className="py-2.5 px-4 rounded-xl border border-yellow-500/40 bg-purple-950/75 hover:bg-purple-900/75 text-yellow-200 text-xs font-semibold flex items-center justify-center gap-2 transition"
               >
-                {copiado ? <Check className="w-4 h-4 text-emerald-300"/> : <Copy className="w-4 h-4"/>}
+                {copiado ? <Check className="w-4 h-4 text-emerald-300" /> : <Copy className="w-4 h-4" />}
                 {copiado ? 'Texto copiado' : 'Copiar texto WhatsApp'}
               </button>
             </div>
           </div>
 
-          {/* HERRAMIENTAS DE PRUEBA Y CALIBRACIÓN (PLEGABLE) */}
+          {/* HERRAMIENTAS DE PRUEBA Y CALIBRACIÓN */}
           <div className="glass-morado rounded-2xl overflow-hidden">
             <button
               type="button"
@@ -583,13 +635,13 @@ export default function InvitacionCanvas({ data }) {
               className="w-full px-5 py-4 flex items-center justify-between text-left hover:bg-purple-950/40 transition"
             >
               <span className="font-festiva text-xs sm:text-sm font-bold text-yellow-300 flex items-center gap-2">
-                <Grid className="w-4 h-4 text-teal-300"/>
+                <Grid className="w-4 h-4 text-teal-300" />
                 Probar otro fondo / Ver zonas de texto
               </span>
               {verCalibracion ? (
-                <ChevronUp className="w-4 h-4 text-yellow-300"/>
+                <ChevronUp className="w-4 h-4 text-yellow-300" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-yellow-300"/>
+                <ChevronDown className="w-4 h-4 text-yellow-300" />
               )}
             </button>
 
@@ -602,12 +654,12 @@ export default function InvitacionCanvas({ data }) {
                     onChange={(e) => setMostrarGuia(e.target.checked)}
                     className="accent-teal-400 w-4 h-4"
                   />
-                  <span>Mostrar guías de las 3 zonas de texto</span>
+                  <span>Mostrar guías de las zonas de texto</span>
                 </label>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-yellow-400/15 border border-yellow-400/45 text-yellow-200 text-xs font-semibold cursor-pointer hover:bg-yellow-400/25">
-                    <Upload className="w-3.5 h-3.5"/>
+                    <Upload className="w-3.5 h-3.5" />
                     Probar diseño desde PC
                     <input
                       type="file"
@@ -632,7 +684,7 @@ export default function InvitacionCanvas({ data }) {
           </div>
         </div>
 
-        {/* COLUMNA DERECHA: VISTA PREVIA 9:16 ESTADO DE WHATSAPP */}
+        {/* VISTA PREVIA 9:16 */}
         <div className="lg:col-span-6 flex flex-col items-center">
           <div className="glass-morado p-3 sm:p-4 rounded-[2rem] w-full max-w-[360px] shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
             <div className="flex items-center justify-between px-2 pb-2 text-[10px] uppercase tracking-widest text-purple-200/80">
