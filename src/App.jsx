@@ -175,13 +175,16 @@ export default function App() {
       <audio
         ref={audioRef}
         src={musicaSrc}
-        loop
         preload="auto"
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
         onError={() => {
           setIsPlaying(false);
           setAudioError(true);
+        }}
+        onEnded={() => {
+          setIsPlaying(false);
+          if (audioRef.current) audioRef.current.currentTime = 0;
         }}
       />
 

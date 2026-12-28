@@ -318,3 +318,131 @@ body {
 .eq-bar-1 { animation: eqBar 0.75s ease-in-out infinite; }
 .eq-bar-2 { animation: eqBar 0.55s ease-in-out infinite 0.15s; }
 .eq-bar-3 { animation: eqBar 0.85s ease-in-out infinite 0.3s; }
+
+/* === PARCHE 15: LOGO PRECARGA GRANDE === */
+/* Aura cálida gradual detrás del escudo (sin parpadeo) */
+@keyframes logoAuraRespiro {
+  0%, 100% {
+    opacity: 0.48;
+    transform: scale(0.95);
+  }
+  50% {
+    opacity: 0.88;
+    transform: scale(1.1);
+  }
+}
+
+.logo-aura-respiro {
+  animation: logoAuraRespiro 5.5s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+/* Onda gradual de brillo dorado recorriendo el escudo */
+@keyframes logoOndaOro {
+  0% {
+    -webkit-mask-position: 100% 100%;
+    mask-position: 100% 100%;
+  }
+  72% {
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
+  }
+  100% {
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
+  }
+}
+
+.logo-onda-oro {
+  mix-blend-mode: screen;
+  opacity: 0.8;
+  -webkit-mask-image: linear-gradient(
+    120deg,
+    transparent 34%,
+    rgba(0, 0, 0, 0.25) 43%,
+    rgba(0, 0, 0, 0.96) 50%,
+    rgba(0, 0, 0, 0.25) 57%,
+    transparent 66%
+  );
+  mask-image: linear-gradient(
+    120deg,
+    transparent 34%,
+    rgba(0, 0, 0, 0.25) 43%,
+    rgba(0, 0, 0, 0.96) 50%,
+    rgba(0, 0, 0, 0.25) 57%,
+    transparent 66%
+  );
+  -webkit-mask-size: 320% 320%;
+  mask-size: 320% 320%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: logoOndaOro 6.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.logo-reflejo-brillo {
+  filter: brightness(1.68) contrast(1.08) sepia(0.28) saturate(1.55);
+}
+
+/* Estrellas nítidas cayendo alrededor del escudo */
+@keyframes preloaderStarLogo {
+  0% {
+    top: -10%;
+    transform: translateX(0) rotate(0deg) scale(0.65);
+    opacity: 0;
+  }
+  20% {
+    opacity: var(--max-op, 0.92);
+  }
+  55% {
+    transform: translateX(var(--sway, 10px)) rotate(125deg) scale(1);
+    opacity: var(--max-op, 0.92);
+  }
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    top: 106%;
+    transform: translateX(calc(var(--sway, 10px) * -0.45)) rotate(250deg) scale(0.6);
+    opacity: 0;
+  }
+}
+
+.preloader-estrella-logo {
+  position: absolute;
+  top: -10%;
+  animation: preloaderStarLogo var(--dur, 6.5s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+  filter: drop-shadow(0 0 3px rgba(254, 240, 138, 0.9));
+  will-change: top, transform, opacity;
+}
+
+/* Estrellas definidas cayendo suavemente por toda la pantalla de precarga */
+@keyframes preloaderStarPantalla {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg) scale(0.72);
+    opacity: 0;
+  }
+  18% {
+    opacity: var(--max-op, 0.85);
+  }
+  52% {
+    transform: translate3d(var(--sway, 12px), 48vh, 0) rotate(110deg) scale(1.02);
+    opacity: var(--max-op, 0.85);
+  }
+  85% {
+    opacity: 0.4;
+  }
+  100% {
+    transform: translate3d(calc(var(--sway, 12px) * -0.45), 106vh, 0) rotate(220deg) scale(0.68);
+    opacity: 0;
+  }
+}
+
+.preloader-estrella-pantalla {
+  position: absolute;
+  top: 0;
+  animation: preloaderStarPantalla var(--dur, 12s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+  filter: drop-shadow(0 0 2px rgba(254, 240, 138, 0.85));
+  will-change: transform, opacity;
+}
+/* === FIN PARCHE 15 === */

@@ -1,6 +1,56 @@
 import React, { useEffect, useState } from 'react';
 import { Sparkles, Volume2, VolumeX, Bell, ChevronRight } from 'lucide-react';
 
+// Estrellas nítidas que caen alrededor y sobre el escudo
+const ESTRELLAS_LOGO = [
+  { left: '8%', size: 12, tipo: 4, dur: '5.8s', delay: '0s', sway: '8px', op: 0.92, color: '#fffbeb' },
+  { left: '20%', size: 10, tipo: 5, dur: '7.2s', delay: '2.1s', sway: '-7px', op: 0.86, color: '#fde047' },
+  { left: '34%', size: 8, tipo: 4, dur: '6.4s', delay: '4.0s', sway: '6px', op: 0.78, color: '#fef3c7' },
+  { left: '49%', size: 11, tipo: 5, dur: '6.9s', delay: '1.3s', sway: '-8px', op: 0.9, color: '#ffffff' },
+  { left: '64%', size: 9, tipo: 4, dur: '5.5s', delay: '3.2s', sway: '7px', op: 0.84, color: '#facc15' },
+  { left: '78%', size: 12, tipo: 5, dur: '7.0s', delay: '0.7s', sway: '-9px', op: 0.92, color: '#fffbeb' },
+  { left: '91%', size: 10, tipo: 4, dur: '6.1s', delay: '2.8s', sway: '6px', op: 0.85, color: '#fde68a' },
+];
+
+// Estrellas nítidas que caen por todo el telón de bienvenida
+const ESTRELLAS_PANTALLA = [
+  { left: '6%', size: 12, tipo: 5, dur: '11.5s', delay: '0s', sway: '10px', op: 0.85, color: '#fde047' },
+  { left: '15%', size: 9, tipo: 4, dur: '13.5s', delay: '3.6s', sway: '-9px', op: 0.72, color: '#ffffff' },
+  { left: '26%', size: 10, tipo: 5, dur: '12.5s', delay: '1.8s', sway: '11px', op: 0.68, color: '#fef3c7' },
+  { left: '42%', size: 8, tipo: 4, dur: '14.5s', delay: '5.4s', sway: '-8px', op: 0.52, color: '#fde68a' },
+  { left: '58%', size: 8, tipo: 5, dur: '15s', delay: '2.5s', sway: '9px', op: 0.5, color: '#fffbeb' },
+  { left: '73%', size: 11, tipo: 4, dur: '12.8s', delay: '4.7s', sway: '-10px', op: 0.72, color: '#fde047' },
+  { left: '84%', size: 12, tipo: 5, dur: '11.8s', delay: '1.1s', sway: '9px', op: 0.85, color: '#ffffff' },
+  { left: '93%', size: 10, tipo: 4, dur: '13s', delay: '6.2s', sway: '-9px', op: 0.8, color: '#facc15' },
+];
+
+function EstrellaNitidaSvg({ size, tipo, color }) {
+  if (tipo === 5) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path
+          d="M12 1.2L14.85 8.55L22.7 9.1L16.65 14.15L18.55 21.8L12 17.6L5.45 21.8L7.35 14.15L1.3 9.1L9.15 8.55L12 1.2Z"
+          fill={color}
+          stroke="#ffffff"
+          strokeWidth="0.55"
+          strokeLinejoin="miter"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 0.5L14.1 9.9L23.5 12L14.1 14.1L12 23.5L9.9 14.1L0.5 12L9.9 9.9L12 0.5Z"
+        fill={color}
+        stroke="#ffffff"
+        strokeWidth="0.5"
+        strokeLinejoin="miter"
+      />
+    </svg>
+  );
+}
+
 function CadenaDoradaSvg({ className }) {
   return (
     <svg
@@ -43,7 +93,6 @@ function CadenaDoradaSvg({ className }) {
           />
         );
       })}
-      {/* Campanilla ornamental al final de la cadena */}
       <path
         d="M11 402C11 394 15 389 22 389C29 389 33 394 33 402L37 411H7L11 402Z"
         fill="url(#oroCadena)"
@@ -54,19 +103,22 @@ function CadenaDoradaSvg({ className }) {
 }
 
 export default function Preloader({ data, onStartWithMusic, onFinish }) {
-  // 'esperando' (telón inicial) -> 'ceremonia' (secuencia con música) -> 'abriendo' (cortinas se abren)
   const [fase, setFase] = useState('esperando');
   const [progreso, setProgreso] = useState(0);
+  const [logoOk, setLogoOk] = useState(true);
 
-  const duracionMs = Math.max(4, Math.min(20, Number(data.media?.introDuracionSeg) || 9)) * 1000;
+  const duracionMs = Math.max(4, Math.min(25, Number(data.media?.introDuracionSeg) || 9)) * 1000;
   const frase1 =
     data.media?.introFrase1 || 'Suenan las cadenas y el repique de la campanilla...';
   const frase2 =
     data.media?.introFrase2 || 'Con profunda fe, hoy adoramos a nuestro...';
   const frase3 = data.media?.introFrase3 || data.nombreNino || 'Niño Jesús "Rey Burguitos"';
 
+  useEffect(() => {
+    setLogoOk(true);
+  }, [data.media?.logoUrl]);
+
   const iniciarCeremonia = () => {
-    // Dispara la música en el mismo clic del usuario (100% permitido en móviles y PC)
     if (typeof onStartWithMusic === 'function') {
       onStartWithMusic();
     }
@@ -97,13 +149,12 @@ export default function Preloader({ data, onStartWithMusic, onFinish }) {
     return () => clearInterval(tick);
   }, [fase, duracionMs]);
 
-  // Determinar qué acto poético mostrar durante la secuencia de adoración
   const acto = progreso < 34 ? 1 : progreso < 66 ? 2 : 3;
   const abriendo = fase === 'abriendo';
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden select-none">
-      {/* Cortina Izquierda (terciopelo morado imperial con filo dorado) */}
+      {/* Cortina Izquierda */}
       <div
         className={
           'absolute inset-y-0 left-0 w-1/2 border-r-2 border-yellow-400/60 transition-transform duration-1000 ease-in-out ' +
@@ -127,33 +178,58 @@ export default function Preloader({ data, onStartWithMusic, onFinish }) {
         }}
       />
 
-      {/* Capa central de luz, cadenas y contenido ceremonial */}
+      {/* Lluvia suave de estrellas definidas en todo el telón */}
       <div
         className={
-          'relative z-10 w-full h-full flex flex-col items-center justify-center px-6 text-center transition-opacity duration-700 ' +
+          'pointer-events-none absolute inset-0 z-[5] overflow-hidden transition-opacity duration-700 ' +
+          (abriendo ? 'opacity-0' : 'opacity-100')
+        }
+        aria-hidden="true"
+      >
+        {ESTRELLAS_PANTALLA.map((s, idx) => (
+          <span
+            key={'pant-star-' + idx}
+            className="preloader-estrella-pantalla"
+            style={{
+              left: s.left,
+              '--dur': s.dur,
+              '--delay': s.delay,
+              '--sway': s.sway,
+              '--max-op': s.op,
+            }}
+          >
+            <EstrellaNitidaSvg size={s.size} tipo={s.tipo} color={s.color} />
+          </span>
+        ))}
+      </div>
+
+      {/* Capa central */}
+      <div
+        className={
+          'relative z-10 w-full h-full flex flex-col items-center justify-center px-5 py-6 overflow-y-auto text-center transition-opacity duration-700 ' +
           (abriendo ? 'opacity-0 scale-105' : 'opacity-100 scale-100')
         }
       >
-        {/* Rayos dorados divinos girando detrás del escudo */}
+        {/* Rayos dorados divinos girando */}
         <div
           className={
-            'pointer-events-none absolute w-[540px] h-[540px] sm:w-[760px] sm:h-[760px] rounded-full rayos-divinos transition-opacity duration-1000 ' +
-            (fase === 'ceremonia' ? 'opacity-100' : 'opacity-65')
+            'pointer-events-none absolute w-[560px] h-[560px] sm:w-[820px] sm:h-[820px] rounded-full rayos-divinos transition-opacity duration-1000 ' +
+            (fase === 'ceremonia' ? 'opacity-100' : 'opacity-70')
           }
         />
 
         {/* Halo cálido central */}
         <div
-          className="pointer-events-none absolute w-72 h-72 sm:w-96 sm:h-96 rounded-full blur-3xl"
+          className="pointer-events-none absolute w-80 h-80 sm:w-[440px] sm:h-[440px] rounded-full blur-3xl logo-aura-respiro"
           style={{
             background:
               fase === 'ceremonia'
-                ? 'radial-gradient(circle, rgba(243,208,120,0.42) 0%, rgba(216,27,96,0.14) 55%, transparent 75%)'
-                : 'radial-gradient(circle, rgba(229,185,76,0.28) 0%, transparent 72%)',
+                ? 'radial-gradient(circle, rgba(243,208,120,0.46) 0%, rgba(216,27,96,0.14) 55%, transparent 75%)'
+                : 'radial-gradient(circle, rgba(229,185,76,0.34) 0%, transparent 72%)',
           }}
         />
 
-        {/* Cadenas ceremoniales doradas con campanillas en ambos costados */}
+        {/* Cadenas ceremoniales doradas */}
         <div className="pointer-events-none absolute top-0 left-3 sm:left-10 md:left-16 flex gap-3 opacity-75">
           <CadenaDoradaSvg
             className={
@@ -184,29 +260,70 @@ export default function Preloader({ data, onStartWithMusic, onFinish }) {
           />
         </div>
 
-        {/* Escudo Institucional */}
-        <div className="relative mb-5 animate-float-slow">
-          <div className="absolute -inset-6 rounded-full bg-yellow-400/20 blur-2xl" />
-          <img
-            src={data.media.logoUrl}
-            alt={data.nombre}
-            referrerPolicy="no-referrer"
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
-            }}
+        {/* ESCUDO PROTAGONISTA: más grande, onda gradual de brillo dorado y lluvia de estrellas alrededor */}
+        <div className="relative mb-4 sm:mb-5 animate-float-slow shrink-0">
+          <div className="pointer-events-none absolute -inset-8 rounded-full bg-yellow-400/25 blur-3xl logo-aura-respiro" />
+
+          <div
             className={
-              'relative object-contain drop-shadow-[0_0_28px_rgba(229,185,76,0.75)] transition-all duration-1000 ' +
+              'relative transition-all duration-1000 ' +
               (fase === 'ceremonia'
-                ? 'h-36 w-36 sm:h-48 sm:w-48 scale-105'
-                : 'h-32 w-32 sm:h-44 sm:w-44')
+                ? 'h-56 w-56 sm:h-72 sm:w-72 md:h-[330px] md:w-[330px] scale-105'
+                : 'h-48 w-48 sm:h-64 sm:w-64 md:h-[290px] md:w-[290px]')
             }
-          />
+          >
+            {logoOk && data.media?.logoUrl && (
+              <>
+                {/* Imagen base del escudo */}
+                <img
+                  src={data.media.logoUrl}
+                  alt={data.nombre}
+                  referrerPolicy="no-referrer"
+                  onError={() => setLogoOk(false)}
+                  className="relative w-full h-full object-contain drop-shadow-[0_0_32px_rgba(229,185,76,0.82)]"
+                />
+
+                {/* Onda gradual de luz dorada recorriendo únicamente la silueta del escudo */}
+                <div className="pointer-events-none absolute inset-0 logo-onda-oro">
+                  <img
+                    src={data.media.logoUrl}
+                    alt=""
+                    aria-hidden="true"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain logo-reflejo-brillo"
+                  />
+                </div>
+              </>
+            )}
+
+            {/* Lluvia de estrellas nítidas cayendo alrededor y sobre el escudo */}
+            <div
+              className="pointer-events-none absolute -inset-x-5 -inset-y-3 overflow-hidden"
+              aria-hidden="true"
+            >
+              {ESTRELLAS_LOGO.map((s, idx) => (
+                <span
+                  key={'logo-star-' + idx}
+                  className="preloader-estrella-logo"
+                  style={{
+                    left: s.left,
+                    '--dur': s.dur,
+                    '--delay': s.delay,
+                    '--sway': s.sway,
+                    '--max-op': s.op,
+                  }}
+                >
+                  <EstrellaNitidaSvg size={s.size} tipo={s.tipo} color={s.color} />
+                </span>
+              ))}
+            </div>
+          </div>
         </div>
 
-        {/* FASE 1: BIENVENIDA CON BOTÓN CEREMONIAL PARA ACTIVAR MÚSICA */}
+        {/* FASE 1: BIENVENIDA */}
         {fase === 'esperando' && (
           <div className="relative z-10 max-w-xl mx-auto flex flex-col items-center anim-frase-apoteosica">
-            <p className="text-[11px] sm:text-xs uppercase tracking-[0.35em] text-teal-300 mb-2 flex items-center gap-2">
+            <p className="text-[11px] sm:text-xs uppercase tracking-[0.35em] text-teal-300 mb-1.5 flex items-center gap-2">
               <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
               Portal Oficial • Festividad {data.anioFestividad}
               <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
@@ -216,30 +333,30 @@ export default function Preloader({ data, onStartWithMusic, onFinish }) {
               {data.nombre}
             </h1>
 
-            <p className="font-virreinal italic text-lg sm:text-xl text-purple-100/90 mt-2">
+            <p className="font-virreinal italic text-lg sm:text-xl text-purple-100/90 mt-1.5">
               Del 05 al 09 de enero {data.anioFestividad} • {data.ciudad}
             </p>
 
-            <div className="filigrana-dorada w-56 my-6" />
+            <div className="filigrana-dorada w-56 my-4 sm:my-5" />
 
             <button
               type="button"
               onClick={iniciarCeremonia}
-              className="btn-dorado btn-ceremonial-pulso px-7 py-4 rounded-2xl text-xs sm:text-sm uppercase tracking-[0.14em] flex items-center gap-2.5 shadow-2xl"
+              className="btn-dorado btn-ceremonial-pulso px-6 sm:px-7 py-3.5 sm:py-4 rounded-2xl text-xs sm:text-sm uppercase tracking-[0.14em] flex items-center gap-2.5 shadow-2xl"
             >
               <Bell className="w-4 h-4 sm:w-5 sm:h-5" />
               Ingresar y Adorar al Rey Burguitos
               <Volume2 className="w-4 h-4 sm:w-5 sm:h-5" />
             </button>
 
-            <p className="text-[11px] text-purple-200/75 mt-3">
+            <p className="text-[11px] text-purple-200/75 mt-2.5">
               Activa el sonido para escuchar la melodía de adoración y abrir el portal
             </p>
 
             <button
               type="button"
               onClick={cerrarConCortinas}
-              className="mt-5 text-[11px] uppercase tracking-widest text-purple-300/75 hover:text-yellow-300 flex items-center gap-1.5 transition"
+              className="mt-4 text-[11px] uppercase tracking-widest text-purple-300/75 hover:text-yellow-300 flex items-center gap-1.5 transition"
             >
               <VolumeX className="w-3.5 h-3.5" />
               Ingresar en silencio
@@ -247,10 +364,10 @@ export default function Preloader({ data, onStartWithMusic, onFinish }) {
           </div>
         )}
 
-        {/* FASE 2: SECUENCIA APOTEÓSICA DE ADORACIÓN CON LETRA Y MÚSICA */}
+        {/* FASE 2: SECUENCIA APOTEÓSICA */}
         {fase === 'ceremonia' && (
-          <div className="relative z-10 max-w-2xl mx-auto flex flex-col items-center min-h-[210px] justify-between">
-            <div className="min-h-[125px] flex flex-col items-center justify-center px-2">
+          <div className="relative z-10 max-w-2xl mx-auto flex flex-col items-center min-h-[195px] justify-between">
+            <div className="min-h-[115px] flex flex-col items-center justify-center px-2">
               {acto === 1 && (
                 <div key="acto-1" className="anim-frase-apoteosica space-y-2">
                   <p className="text-xs uppercase tracking-[0.35em] text-teal-300 flex items-center justify-center gap-2">
@@ -289,8 +406,7 @@ export default function Preloader({ data, onStartWithMusic, onFinish }) {
               )}
             </div>
 
-            {/* Barra dorada ceremonial + opción para saltar */}
-            <div className="w-full flex flex-col items-center mt-5">
+            <div className="w-full flex flex-col items-center mt-4">
               <div className="w-64 sm:w-80 h-1.5 bg-purple-950/90 rounded-full overflow-hidden border border-yellow-500/35">
                 <div
                   className="h-full transition-all duration-100 rounded-full"
@@ -305,7 +421,7 @@ export default function Preloader({ data, onStartWithMusic, onFinish }) {
               <button
                 type="button"
                 onClick={cerrarConCortinas}
-                className="mt-5 text-[11px] uppercase tracking-widest text-yellow-200/80 hover:text-yellow-300 flex items-center gap-1 transition"
+                className="mt-4 text-[11px] uppercase tracking-widest text-yellow-200/80 hover:text-yellow-300 flex items-center gap-1 transition"
               >
                 Ir directo al portal
                 <ChevronRight className="w-3.5 h-3.5" />
