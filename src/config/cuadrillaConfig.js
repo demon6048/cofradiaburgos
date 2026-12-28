@@ -47,6 +47,13 @@ export const DEFAULT_CUADRILLA_CONFIG = {
     heroBgUrl: 'https://i.imgur.com/s7kHJWr.png',
     invitacionBgUrl: 'https://i.imgur.com/zjDAPys.png',
     programaPdfUrl: '',
+    // Música de Adoración y Textos de la Entrada Apoteósica
+    musicaUrl: '/audio/adoracion.mp3',
+    musicaTitulo: 'Adoración al Niño Jesús "Rey Burguitos"',
+    introFrase1: 'Suenan las cadenas y el repique de la campanilla...',
+    introFrase2: 'Con profunda fe, hoy adoramos a nuestro...',
+    introFrase3: 'Niño Jesús "Rey Burguitos"',
+    introDuracionSeg: 9,
   },
 
   theme: {

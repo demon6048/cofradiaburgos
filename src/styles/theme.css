@@ -22,6 +22,14 @@ body {
   font-family: 'Cinzel', Georgia, serif;
 }
 
+.font-caligrafia {
+  font-family: 'Great Vibes', cursive;
+}
+
+.font-virreinal {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+}
+
 .borde-arcoiris-dorado {
   position: relative;
   height: 3px;
@@ -137,7 +145,7 @@ body {
   animation: floatSlow 4s ease-in-out infinite;
 }
 
-/* 1. Respiración lumínica gradual en la Capa Frente (sin parpadeos) */
+/* 1. Respiración lumínica gradual en la Capa Frente */
 @keyframes respiroDoradoSuave {
   0%, 100% {
     filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.58)) brightness(0.97) saturate(0.98);
@@ -155,7 +163,7 @@ body {
   will-change: filter;
 }
 
-/* 2. Onda de luz dorada gradual recorriendo las flores y filigranas */
+/* 2. Onda de luz dorada gradual recorriendo las flores */
 @keyframes ondaLuzDorada {
   0% {
     -webkit-mask-position: 100% 100%;
@@ -201,7 +209,7 @@ body {
   filter: brightness(1.6) contrast(1.06) sepia(0.28) saturate(1.5);
 }
 
-/* 3. Caída sedosa de estrellas muy definidas (sin halos borrosos) */
+/* 3. Caída sedosa de estrellas definidas */
 @keyframes estrellaDefinidaCaida {
   0% {
     transform: translate3d(0, -6vh, 0) rotate(0deg) scale(0.75);
@@ -231,3 +239,82 @@ body {
   filter: drop-shadow(0 0 2px rgba(254, 240, 138, 0.85));
   will-change: transform, opacity;
 }
+
+/* === ANIMACIONES DE LA PRECARGA APOTEÓSICA DE ADORACIÓN === */
+
+/* Rayos dorados giratorios (resplandor divino) */
+@keyframes girarRayos {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.rayos-divinos {
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(243, 208, 120, 0.16) 0deg 8deg,
+    transparent 8deg 22.5deg
+  );
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.3) 48%, transparent 72%);
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.3) 48%, transparent 72%);
+  animation: girarRayos 42s linear infinite;
+}
+
+/* Cadenas doradas meciendo al compás de la adoración */
+@keyframes mecerCadena {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+
+.cadena-adoracion {
+  transform-origin: top center;
+  animation: mecerCadena 3.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 8px rgba(229, 185, 76, 0.45));
+}
+
+.cadena-adoracion-rapida {
+  transform-origin: top center;
+  animation: mecerCadena 1.6s ease-in-out infinite;
+  filter: drop-shadow(0 0 14px rgba(253, 224, 71, 0.8));
+}
+
+/* Aparición cinematográfica de las frases de adoración */
+@keyframes fraseEntrada {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.anim-frase-apoteosica {
+  animation: fraseEntrada 1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Pulso ceremonial para el botón de entrada */
+@keyframes pulsoCeremonial {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(229, 185, 76, 0.55), 0 10px 28px rgba(229, 185, 76, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 12px rgba(229, 185, 76, 0), 0 12px 34px rgba(229, 185, 76, 0.55);
+  }
+}
+
+.btn-ceremonial-pulso {
+  animation: pulsoCeremonial 2.4s ease-in-out infinite;
+}
+
+/* Barras del ecualizador del reproductor flotante */
+@keyframes eqBar {
+  0%, 100% { height: 28%; }
+  50% { height: 100%; }
+}
+
+.eq-bar-1 { animation: eqBar 0.75s ease-in-out infinite; }
+.eq-bar-2 { animation: eqBar 0.55s ease-in-out infinite 0.15s; }
+.eq-bar-3 { animation: eqBar 0.85s ease-in-out infinite 0.3s; }

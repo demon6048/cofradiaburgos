@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   loadCuadrillaData,
   subscribeCuadrillaCloud,
@@ -8,6 +8,7 @@ import {
 import Preloader from './ui/Preloader';
 import Navbar from './ui/Navbar';
 import Footer from './ui/Footer';
+import ReproductorFlotante from './ui/ReproductorFlotante';
 import { CapaInferior, CapaFrente } from './ui/CapasEscenario';
 import InicioView from './modules/InicioView';
 import ProgramaView from './modules/ProgramaView';
@@ -27,6 +28,13 @@ export default function App() {
   });
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('inicio');
+
+  // Audio persistente de Adoración (sigue sonando cuando se abre el telón)
+  const audioRef = useRef(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [audioError, setAudioError] = useState(false);
+
+  const musicaSrc = data.media?.musicaUrl || '/audio/adoracion.mp3';
 
   useEffect(() => {
     const unsubscribe = subscribeCuadrillaCloud(
@@ -50,7 +58,7 @@ export default function App() {
     document.title = data.nombre + ' | Negritos de Huánuco';
   }, [data]);
 
-  // Favicon dinámico: aplica automáticamente el escudo de la cuadrilla (o fallback SVG si falla)
+  // Favicon dinámico
   useEffect(() => {
     const logo = data.media?.logoUrl;
     if (!logo) return;
@@ -89,6 +97,34 @@ export default function App() {
     };
     probe.src = logo;
   }, [data.media?.logoUrl]);
+
+  // Iniciar música sincronizada al gesto del usuario en el telón de precarga
+  const iniciarMusicaAdoracion = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    setAudioError(false);
+    el.volume = 0.78;
+    const playPromise = el.play();
+    if (playPromise && typeof playPromise.then === 'function') {
+      playPromise
+        .then(() => setIsPlaying(true))
+        .catch(() => {
+          setIsPlaying(false);
+          setAudioError(true);
+        });
+    }
+  };
+
+  const toggleMusica = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (isPlaying) {
+      el.pause();
+      setIsPlaying(false);
+    } else {
+      iniciarMusicaAdoracion();
+    }
+  };
 
   const handleSave = async (nextData) => {
     setData(nextData);
@@ -135,9 +171,29 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col relative">
+      {/* Elemento de audio global (no se corta al cerrarse la precarga) */}
+      <audio
+        ref={audioRef}
+        src={musicaSrc}
+        loop
+        preload="auto"
+        onPlay={() => setIsPlaying(true)}
+        onPause={() => setIsPlaying(false)}
+        onError={() => {
+          setIsPlaying(false);
+          setAudioError(true);
+        }}
+      />
+
       <CapaInferior media={data.media} />
 
-      {loading && <Preloader data={data} onFinish={() => setLoading(false)} />}
+      {loading && (
+        <Preloader
+          data={data}
+          onStartWithMusic={iniciarMusicaAdoracion}
+          onFinish={() => setLoading(false)}
+        />
+      )}
 
       <Navbar data={data} activeTab={activeTab} onChangeTab={setActiveTab} />
 
@@ -147,6 +203,15 @@ export default function App() {
       </div>
 
       <CapaFrente media={data.media} />
+
+      {!loading && (
+        <ReproductorFlotante
+          isPlaying={isPlaying}
+          titulo={data.media?.musicaTitulo}
+          audioError={audioError}
+          onToggle={toggleMusica}
+        />
+      )}
     </div>
   );
 }

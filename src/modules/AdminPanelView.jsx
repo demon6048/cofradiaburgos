@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Layers,
   Sparkles,
+  Music,
   Monitor,
   Smartphone,
   ArrowUpDown,
@@ -921,6 +922,116 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                     className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-teal-400/35 text-xs"
                   />
                 </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Música de Adoración y Frases de la Precarga Apoteósica */}
+          <div className="glass-morado rounded-2xl p-6 space-y-4">
+            <div>
+              <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
+                <Music className="w-5 h-5 text-teal-300" />
+                Música de Adoración y Pantalla de Precarga
+              </h3>
+              <p className="text-xs text-purple-200/80 mt-0.5">
+                Coloca tu archivo MP3 en <b>public/audio/adoracion.mp3</b> o pega una URL directa de audio (.mp3) y personaliza las 3 frases de entrada.
+              </p>
+            </div>
+
+            <div className="grid md:grid-cols-12 gap-3.5">
+              <div className="md:col-span-5">
+                <label className="text-xs text-purple-200 block mb-1">Ruta o URL del audio MP3</label>
+                <input
+                  type="text"
+                  value={form.media.musicaUrl ?? '/audio/adoracion.mp3'}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      media: { ...form.media, musicaUrl: e.target.value },
+                    })
+                  }
+                  placeholder="/audio/adoracion.mp3"
+                  className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-xs text-white"
+                />
+              </div>
+
+              <div className="md:col-span-5">
+                <label className="text-xs text-purple-200 block mb-1">Título visible en el reproductor</label>
+                <input
+                  type="text"
+                  value={form.media.musicaTitulo ?? 'Adoración al Niño Jesús "Rey Burguitos"'}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      media: { ...form.media, musicaTitulo: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-xs text-white"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="text-xs text-purple-200 block mb-1">Duración (seg)</label>
+                <input
+                  type="number"
+                  min="4"
+                  max="20"
+                  value={form.media.introDuracionSeg ?? 9}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      media: { ...form.media, introDuracionSeg: Number(e.target.value) || 9 },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-xs text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-3.5">
+              <div>
+                <label className="text-xs text-yellow-200 block mb-1">Frase 1 (Inicio / Cadenas)</label>
+                <input
+                  type="text"
+                  value={form.media.introFrase1 ?? 'Suenan las cadenas y el repique de la campanilla...'}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      media: { ...form.media, introFrase1: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-teal-400/30 text-xs text-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-yellow-200 block mb-1">Frase 2 (Adoración)</label>
+                <input
+                  type="text"
+                  value={form.media.introFrase2 ?? 'Con profunda fe, hoy adoramos a nuestro...'}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      media: { ...form.media, introFrase2: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-teal-400/30 text-xs text-white"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-yellow-200 block mb-1">Frase 3 (Clímax / El Niño)</label>
+                <input
+                  type="text"
+                  value={form.media.introFrase3 ?? 'Niño Jesús "Rey Burguitos"'}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      media: { ...form.media, introFrase3: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-teal-400/30 text-xs text-white"
+                />
               </div>
             </div>
           </div>
