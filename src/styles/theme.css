@@ -38,7 +38,7 @@ body {
   inset: 0;
   width: 35%;
   background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
-  animation: shimmerSweep 4.5s ease-in-out infinite;
+  animation: shimmerSweep 5.5s ease-in-out infinite;
 }
 
 @keyframes shimmerSweep {
@@ -132,20 +132,20 @@ body {
   animation: floatSlow 4s ease-in-out infinite;
 }
 
-/* Partículas doradas ascendentes en el cielo (Capa Inferior) */
+/* Partículas doradas ascendentes muy suaves en el cielo (Capa Inferior) */
 @keyframes dustRise {
   0% {
     transform: translateY(0) scale(0.8);
     opacity: 0;
   }
-  20% {
-    opacity: 0.75;
-  }
-  80% {
+  30% {
     opacity: 0.45;
   }
+  70% {
+    opacity: 0.35;
+  }
   100% {
-    transform: translateY(-140px) scale(1.25);
+    transform: translateY(-140px) scale(1.15);
     opacity: 0;
   }
 }
@@ -153,109 +153,145 @@ body {
 .chispa-dorada {
   position: absolute;
   border-radius: 9999px;
-  background: radial-gradient(circle, #fff3c4 0%, #e5b94c 55%, transparent 100%);
-  box-shadow: 0 0 10px rgba(229, 185, 76, 0.85);
-  animation: dustRise var(--dur, 9s) ease-in-out infinite;
+  background: radial-gradient(circle, #fff7d6 0%, #e5b94c 55%, transparent 100%);
+  box-shadow: 0 0 8px rgba(229, 185, 76, 0.65);
+  animation: dustRise var(--dur, 12s) ease-in-out infinite;
   animation-delay: var(--delay, 0s);
 }
 
-/* Brillo metálico vivo en las flores y filigranas de la Capa Frente */
-@keyframes ornamentGoldGlow {
+/* 1. Respiración ultra gradual de la Capa Frente (sin saltos ni parpadeos) */
+@keyframes respiroDoradoSuave {
   0%, 100% {
-    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.6)) brightness(1);
+    filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.62)) brightness(0.97) saturate(0.98);
   }
   50% {
-    filter: drop-shadow(0 0 16px rgba(243, 208, 120, 0.55))
-            drop-shadow(0 8px 18px rgba(0, 0, 0, 0.55))
-            brightness(1.14);
+    filter: drop-shadow(0 6px 22px rgba(229, 185, 76, 0.26))
+            drop-shadow(0 8px 20px rgba(0, 0, 0, 0.56))
+            brightness(1.06)
+            saturate(1.06);
   }
 }
 
-.brillo-frente-dorado {
-  animation: ornamentGoldGlow 5.5s ease-in-out infinite;
+.frente-base-suave {
+  animation: respiroDoradoSuave 12s cubic-bezier(0.37, 0, 0.63, 1) infinite;
   will-change: filter;
 }
 
-/* Destellos titilantes de 4 puntas sobre las esquinas florales */
-@keyframes sparkleTwinkle {
-  0%, 100% {
-    opacity: 0.1;
-    transform: scale(0.45) rotate(0deg);
-  }
-  45% {
-    opacity: 1;
-    transform: scale(1.2) rotate(45deg);
-  }
-  65% {
-    opacity: 0.4;
-    transform: scale(0.75) rotate(70deg);
-  }
-}
-
-.destello-flor {
-  position: absolute;
-  animation: sparkleTwinkle var(--dur, 3.6s) ease-in-out infinite;
-  animation-delay: var(--delay, 0s);
-  filter: drop-shadow(0 0 8px rgba(255, 240, 175, 0.95));
-}
-
-/* Lluvia suave de estrellas cayendo en la Capa Frente */
-@keyframes starFall {
+/* 2. Onda de luz dorada gradual que recorre las rosas, azucenas y filigranas */
+@keyframes ondaLuzDorada {
   0% {
-    transform: translate3d(0, -10vh, 0) rotate(0deg) scale(0.75);
-    opacity: 0;
+    -webkit-mask-position: 100% 100%;
+    mask-position: 100% 100%;
   }
-  12% {
-    opacity: var(--max-op, 0.9);
-  }
-  50% {
-    transform: translate3d(var(--sway, 18px), 48vh, 0) rotate(140deg) scale(1.08);
-    opacity: var(--max-op, 0.9);
-  }
-  88% {
-    opacity: 0.65;
+  75% {
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
   }
   100% {
-    transform: translate3d(calc(var(--sway, 18px) * -0.5), 108vh, 0) rotate(280deg) scale(0.65);
+    -webkit-mask-position: 0% 0%;
+    mask-position: 0% 0%;
+  }
+}
+
+.capa-onda-luz {
+  mix-blend-mode: screen;
+  opacity: 0.72;
+  -webkit-mask-image: linear-gradient(
+    125deg,
+    transparent 34%,
+    rgba(0, 0, 0, 0.28) 43%,
+    rgba(0, 0, 0, 0.95) 50%,
+    rgba(0, 0, 0, 0.28) 57%,
+    transparent 66%
+  );
+  mask-image: linear-gradient(
+    125deg,
+    transparent 34%,
+    rgba(0, 0, 0, 0.28) 43%,
+    rgba(0, 0, 0, 0.95) 50%,
+    rgba(0, 0, 0, 0.28) 57%,
+    transparent 66%
+  );
+  -webkit-mask-size: 300% 300%;
+  mask-size: 300% 300%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: ondaLuzDorada 10.5s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.frente-reflejo-oro {
+  filter: brightness(1.65) contrast(1.08) sepia(0.3) saturate(1.55)
+    drop-shadow(0 0 12px rgba(253, 224, 71, 0.65));
+}
+
+/* 3. Estrella viajera suave con aura que desliza su luz por la escena */
+@keyframes luzViajeraDiagonal {
+  0% {
+    transform: translate3d(-8vw, -6vh, 0) scale(0.7);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.85;
+  }
+  60% {
+    opacity: 0.65;
+  }
+  78% {
+    transform: translate3d(104vw, 92vh, 0) scale(1.05);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(104vw, 92vh, 0) scale(0.7);
     opacity: 0;
   }
 }
 
-.estrella-cayendo {
+.estrella-onda-viajera {
   position: absolute;
   top: 0;
-  animation: starFall var(--dur, 10s) linear infinite;
-  animation-delay: var(--delay, 0s);
-  filter: drop-shadow(0 0 7px rgba(254, 240, 138, 0.9));
+  left: 0;
+  width: 220px;
+  height: 220px;
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(255, 250, 220, 0.55) 0%,
+    rgba(243, 208, 120, 0.22) 28%,
+    rgba(229, 185, 76, 0.06) 55%,
+    transparent 72%
+  );
+  filter: blur(8px);
+  animation: luzViajeraDiagonal 10.5s cubic-bezier(0.37, 0, 0.63, 1) infinite;
   will-change: transform, opacity;
 }
 
-/* Estrella fugaz sutil cruzando el marco superior */
-@keyframes shootingStar {
-  0%, 76% {
-    transform: translate3d(0, 0, 0) rotate(28deg) scaleX(0.3);
+/* 4. Lluvia sedosa y gradual de estrellas finas */
+@keyframes starFallGradual {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg) scale(0.65);
     opacity: 0;
   }
-  81% {
-    opacity: 0.95;
+  25% {
+    opacity: var(--max-op, 0.6);
   }
-  92% {
-    transform: translate3d(340px, 185px, 0) rotate(28deg) scaleX(1.1);
-    opacity: 0.85;
+  55% {
+    transform: translate3d(var(--sway, 16px), 50vh, 0) rotate(95deg) scale(1);
+    opacity: calc(var(--max-op, 0.6) * 0.85);
+  }
+  85% {
+    opacity: 0.25;
   }
   100% {
-    transform: translate3d(440px, 240px, 0) rotate(28deg) scaleX(0.4);
+    transform: translate3d(calc(var(--sway, 16px) * -0.4), 106vh, 0) rotate(190deg) scale(0.6);
     opacity: 0;
   }
 }
 
-.estrella-fugaz {
+.estrella-cayendo-suave {
   position: absolute;
-  width: 110px;
-  height: 2px;
-  border-radius: 9999px;
-  background: linear-gradient(90deg, transparent, rgba(253, 224, 71, 0.4), #fffbeb);
-  box-shadow: 0 0 10px rgba(254, 240, 138, 0.95);
-  animation: shootingStar var(--dur, 11s) ease-out infinite;
+  top: 0;
+  animation: starFallGradual var(--dur, 16s) ease-in-out infinite;
   animation-delay: var(--delay, 0s);
+  filter: drop-shadow(0 0 6px rgba(254, 240, 138, 0.65));
+  will-change: transform, opacity;
 }
