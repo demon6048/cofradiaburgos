@@ -442,7 +442,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   </label>
 
                   <label className="flex items-center justify-between text-xs text-purple-100 cursor-pointer">
-                    <span className="font-semibold text-yellow-200">Partículas doradas flotando</span>
+                    <span className="font-semibold text-yellow-200">Brillo dorado y lluvia de estrellas</span>
                     <input
                       type="checkbox"
                       checked={form.media.particulasDoradas !== false}
