@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronUp,
   Image as ImageIcon,
+  Phone,
 } from 'lucide-react';
 import {
   INVITACION_LAYOUT,
@@ -29,6 +30,15 @@ function getDefaultWebUrl(configuredUrl) {
     return 'https://cofradiaburgos.vercel.app';
   }
   return window.location.origin;
+}
+
+function formatPeruPhone(raw) {
+  const digits = (raw || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length === 9 && digits.startsWith('9')) {
+    return '51' + digits;
+  }
+  return digits;
 }
 
 function wrapLines(ctx, text, maxWidth, maxLines = 5) {
@@ -136,6 +146,7 @@ export default function InvitacionCanvas({ data }) {
 
   const [modeloIdx, setModeloIdx] = useState(0);
   const [invitado, setInvitado] = useState('Familia y Amigos Devotos');
+  const [telefonoDestino, setTelefonoDestino] = useState('');
   const [msgIdx, setMsgIdx] = useState(() => pickRandomIndex(MENSAJES_INVITACION.length));
   const [pasajeIdx, setPasajeIdx] = useState(() => pickRandomIndex(PASAJES_FE.length));
   const [mensaje, setMensaje] = useState(() => MENSAJES_INVITACION[msgIdx]);
@@ -152,7 +163,6 @@ export default function InvitacionCanvas({ data }) {
   const [copiado, setCopiado] = useState(false);
   const [aviso, setAviso] = useState('');
 
-  // Asegurar que las fuentes virreinales estén listas antes de pintar en Canvas
   useEffect(() => {
     let active = true;
     if (document.fonts && document.fonts.load) {
@@ -194,6 +204,22 @@ export default function InvitacionCanvas({ data }) {
       webUrl: webUrlOficial,
     });
   }, [data, invitado, mensaje, pasaje, webUrlOficial, waPreviewIdx]);
+
+  // URL nativa de WhatsApp (funciona en Android, iOS, PC y navegadores sin bloqueo de popups)
+  const whatsappHref = useMemo(() => {
+    const phone = formatPeruPhone(telefonoDestino);
+    const encoded = encodeURIComponent(mensajeWhatsappActual);
+    if (phone) {
+      return 'https://api.whatsapp.com/send?phone=' + phone + '&text=' + encoded;
+    }
+    return 'https://api.whatsapp.com/send?text=' + encoded;
+  }, [telefonoDestino, mensajeWhatsappActual]);
+
+  const rotarPlantillaWhatsapp = () => {
+    setTimeout(() => {
+      setWaPreviewIdx((prev) => pickRandomIndex(PLANTILLAS_WHATSAPP.length, prev));
+    }, 400);
+  };
 
   const mezclarMensaje = () => {
     const next = pickRandomIndex(MENSAJES_INVITACION.length, msgIdx);
@@ -266,7 +292,7 @@ export default function InvitacionCanvas({ data }) {
       ctx.fillText('Con especial devoción para:', W / 2, zones.devocion.baselineY);
       ctx.restore();
 
-      // 1B. NOMBRE AL CENTRO EXACTO DE LA CINTA MORADA (más grande, Mayúsculas y Minúsculas)
+      // 1B. NOMBRE AL CENTRO EXACTO DE LA CINTA MORADA
       ctx.save();
       ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(10, 1, 20, 0.95)';
@@ -296,7 +322,7 @@ export default function InvitacionCanvas({ data }) {
       ctx.fillText(nombreTexto, W / 2, zones.cintaNombre.centerY, maxNombreWidth);
       ctx.restore();
 
-      // 2. MENSAJE DE INVITACIÓN en serif virreinal (Cormorant Garamond SemiBold)
+      // 2. MENSAJE DE INVITACIÓN en serif virreinal
       ctx.save();
       ctx.textBaseline = 'alphabetic';
       ctx.shadowColor = 'rgba(10, 2, 22, 0.95)';
@@ -317,7 +343,7 @@ export default function InvitacionCanvas({ data }) {
       );
       ctx.restore();
 
-      // 3. MENSAJE BÍBLICO / FE en cursiva virreinal elegante (Cormorant Garamond Italic)
+      // 3. MENSAJE BÍBLICO / FE en cursiva virreinal
       ctx.save();
       ctx.textBaseline = 'alphabetic';
       ctx.shadowColor = 'rgba(10, 2, 22, 0.95)';
@@ -378,35 +404,20 @@ export default function InvitacionCanvas({ data }) {
     }
   };
 
-  const abrirWhatsapp = () => {
-    const nextWa = pickRandomIndex(PLANTILLAS_WHATSAPP.length, waPreviewIdx);
-    const fn = PLANTILLAS_WHATSAPP[nextWa] || PLANTILLAS_WHATSAPP[0];
-    setWaPreviewIdx(nextWa);
-
-    const texto = fn({
-      anio: data.anioFestividad || '2027',
-      cuadrilla: data.nombre || 'Asociación Folklórica Señor de Burgos',
-      invitado: invitado || 'Familia y Amigos',
-      mensaje,
-      pasajeTexto: pasaje.texto,
-      pasajeRef: pasaje.ref,
-      local: data.localInstitucional || 'Jr. Huallayco N° 866 (frente al Mercado Nuevo)',
-      webUrl: webUrlOficial,
-    });
-
-    window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
-  };
-
   const compartirNativoMovil = async () => {
     const canvas = canvasRef.current;
     if (!canvas || !navigator.share) {
       descargarTarjeta();
-      setAviso('Se descargó la tarjeta en tu equipo. Ahora compártela en tu Estado de WhatsApp.');
+      setAviso('Se descargó la tarjeta en tu equipo. Ahora súbela a tu Estado de WhatsApp.');
       return;
     }
 
     try {
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!blob) {
+        descargarTarjeta();
+        return;
+      }
       const file = new File([blob], 'invitacion-burgos-2027.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
@@ -499,6 +510,7 @@ export default function InvitacionCanvas({ data }) {
                         <img
                           src={m.url}
                           alt={m.nombre}
+                          crossOrigin="anonymous"
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
@@ -520,7 +532,7 @@ export default function InvitacionCanvas({ data }) {
             </div>
           </div>
 
-          {/* FORMULARIO: NOMBRE, MENSAJE Y PASAJE */}
+          {/* FORMULARIO: NOMBRE, MENSAJE, PASAJE Y WHATSAPP */}
           <div className="glass-morado rounded-2xl p-6 space-y-4">
             <div>
               <label className="text-xs uppercase tracking-wider text-yellow-300 font-semibold block mb-1.5">
@@ -586,7 +598,23 @@ export default function InvitacionCanvas({ data }) {
               />
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-3 pt-2">
+            {/* Número opcional para enviar directo a un contacto */}
+            <div>
+              <label className="text-[11px] uppercase tracking-wider text-emerald-300 font-semibold flex items-center gap-1.5 mb-1">
+                <Phone className="w-3.5 h-3.5" />
+                Celular WhatsApp destino (opcional — déjalo vacío para elegir contacto)
+              </label>
+              <input
+                type="tel"
+                value={telefonoDestino}
+                onChange={(e) => setTelefonoDestino(e.target.value)}
+                placeholder="Ej. 987654321"
+                className="w-full px-3.5 py-2 rounded-xl bg-purple-950/90 border border-emerald-500/35 text-sm text-white placeholder-purple-300/50 focus:outline-none focus:border-emerald-400"
+              />
+            </div>
+
+            {/* BOTONES PRINCIPALES (WhatsApp como enlace nativo <a> infalible) */}
+            <div className="grid sm:grid-cols-2 gap-3 pt-1">
               <button
                 type="button"
                 onClick={descargarTarjeta}
@@ -596,14 +624,16 @@ export default function InvitacionCanvas({ data }) {
                 Descargar Tarjeta 9:16
               </button>
 
-              <button
-                type="button"
-                onClick={abrirWhatsapp}
-                className="py-3 px-4 rounded-xl text-xs font-bold uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center justify-center gap-2 transition"
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={rotarPlantillaWhatsapp}
+                className="py-3 px-4 rounded-xl text-xs font-bold uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center justify-center gap-2 transition no-underline"
               >
                 <MessageCircle className="w-4 h-4" />
                 Enviar por WhatsApp
-              </button>
+              </a>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3">

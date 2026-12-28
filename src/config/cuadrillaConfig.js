@@ -12,6 +12,13 @@ export const DEFAULT_CUADRILLA_CONFIG = {
   whatsapp: '51900000000',
   adminPin: '2027',
 
+  creador: {
+    nombre: 'J. Vizcarra',
+    whatsapp: '51900000000',
+    telefonoVisible: '+51 900 000 000',
+    cta: '¿Quieres una web así para tu cuadrilla? Contáctanos aquí',
+  },
+
   media: {
     logoUrl: '/images/logo-cuadrilla.png',
     // Versión Web (Computadora)

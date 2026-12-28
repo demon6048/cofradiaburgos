@@ -34,7 +34,6 @@ function mergeWithDefaults(partial = {}) {
     mergedMedia.capaFrenteMobileUrl = DEFAULT_CUADRILLA_CONFIG.media.capaFrenteMobileUrl;
   }
 
-  // Migración suave hacia los 3 modelos de invitación
   if (!incomingMedia.invitacionBg1Url) {
     mergedMedia.invitacionBg1Url =
       incomingMedia.invitacionBgUrl || DEFAULT_CUADRILLA_CONFIG.media.invitacionBg1Url;
@@ -49,6 +48,7 @@ function mergeWithDefaults(partial = {}) {
   return {
     ...DEFAULT_CUADRILLA_CONFIG,
     ...partial,
+    creador: { ...(DEFAULT_CUADRILLA_CONFIG.creador || {}), ...(partial.creador || {}) },
     media: mergedMedia,
     theme: { ...DEFAULT_CUADRILLA_CONFIG.theme, ...(partial.theme || {}) },
   };

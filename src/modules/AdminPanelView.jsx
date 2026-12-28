@@ -863,6 +863,65 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
                 />
               </div>
+
+              <div className="pt-3 mt-2 border-t border-yellow-500/20 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-teal-300">
+                  Créditos y Contacto del Creador (Pie de página)
+                </p>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-xs text-purple-200 block mb-1">Creado por</label>
+                    <input
+                      type="text"
+                      value={form.creador?.nombre || 'J. Vizcarra'}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          creador: { ...(form.creador || {}), nombre: e.target.value },
+                        })
+                      }
+                      className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-teal-400/35 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs text-purple-200 block mb-1">
+                      WhatsApp Creador (con 51)
+                    </label>
+                    <input
+                      type="text"
+                      value={form.creador?.whatsapp || '51900000000'}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          creador: {
+                            ...(form.creador || {}),
+                            whatsapp: e.target.value,
+                            telefonoVisible: e.target.value,
+                          },
+                        })
+                      }
+                      placeholder="51987654321"
+                      className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-teal-400/35 text-sm"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs text-purple-200 block mb-1">
+                    Mensaje corto comercial (Footer)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.creador?.cta || '¿Quieres una web así para tu cuadrilla? Contáctanos aquí'}
+                    onChange={(e) =>
+                      setForm({
+                        ...form,
+                        creador: { ...(form.creador || {}), cta: e.target.value },
+                      })
+                    }
+                    className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-teal-400/35 text-xs"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </div>

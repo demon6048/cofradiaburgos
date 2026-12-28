@@ -2,11 +2,16 @@ import React from 'react';
 import { ShoppingBag, MessageCircle } from 'lucide-react';
 
 export default function CatalogoView({ data }) {
-  const pedirWhatsapp = (prod) => {
+  const cleanPhone = (data.whatsapp || '').replace(/\D/g, '');
+
+  const buildWhatsappHref = (prod) => {
     const msg = encodeURIComponent(
       'Hola, deseo consultar por "' + prod.nombre + '" (' + prod.precio + ') de ' + data.nombre + '.'
     );
-    window.open('https://wa.me/' + data.whatsapp + '?text=' + msg, '_blank');
+    if (cleanPhone) {
+      return 'https://api.whatsapp.com/send?phone=' + cleanPhone + '&text=' + msg;
+    }
+    return 'https://api.whatsapp.com/send?text=' + msg;
   };
 
   return (
@@ -32,13 +37,15 @@ export default function CatalogoView({ data }) {
 
             <div className="mt-6 pt-4 border-t border-yellow-500/20 flex items-center justify-between">
               <span className="font-festiva text-xl font-bold text-yellow-300">{prod.precio}</span>
-              <button
-                onClick={() => pedirWhatsapp(prod)}
-                className="btn-dorado px-4 py-2 rounded-xl text-xs uppercase tracking-wider flex items-center gap-1.5"
+              <a
+                href={buildWhatsappHref(prod)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-dorado px-4 py-2 rounded-xl text-xs uppercase tracking-wider flex items-center gap-1.5 no-underline"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
                 Pedir
-              </button>
+              </a>
             </div>
           </div>
         ))}
