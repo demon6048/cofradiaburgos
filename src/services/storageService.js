@@ -2,15 +2,29 @@ import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from 'firebase/fires
 import { DEFAULT_CUADRILLA_CONFIG } from '../config/cuadrillaConfig';
 import { db, IS_FIREBASE_READY, PORTAL_ID } from '../config/firebaseConfig';
 
-const STORAGE_KEY = 'cuadrilla_burgos_data_v2';
+const STORAGE_KEY = 'cuadrilla_burgos_data_v3';
 const CLOUD_ASSET_MARKER = '__CLOUD_ASSET__';
-const MEDIA_KEYS = ['logoUrl', 'heroBgUrl', 'pageBgUrl', 'invitacionBgUrl'];
+const MEDIA_KEYS = ['logoUrl', 'heroBgUrl', 'pageBgUrl', 'capaFrenteUrl', 'invitacionBgUrl'];
 
 function mergeWithDefaults(partial = {}) {
+  const incomingMedia = partial.media || {};
+  const mergedMedia = { ...DEFAULT_CUADRILLA_CONFIG.media, ...incomingMedia };
+
+  // Si es una base antigua sin capaFrenteUrl, activar automáticamente las 2 capas Imgur
+  if (!incomingMedia.capaFrenteUrl) {
+    mergedMedia.capaFrenteUrl = DEFAULT_CUADRILLA_CONFIG.media.capaFrenteUrl;
+    mergedMedia.capaFrenteActiva = true;
+    mergedMedia.capaFrenteOpacity = DEFAULT_CUADRILLA_CONFIG.media.capaFrenteOpacity;
+    if (!incomingMedia.pageBgUrl || incomingMedia.pageBgUrl === '/images/hero-cuadrilla.png') {
+      mergedMedia.pageBgUrl = DEFAULT_CUADRILLA_CONFIG.media.pageBgUrl;
+      mergedMedia.pageBgOpacity = DEFAULT_CUADRILLA_CONFIG.media.pageBgOpacity;
+    }
+  }
+
   return {
     ...DEFAULT_CUADRILLA_CONFIG,
     ...partial,
-    media: { ...DEFAULT_CUADRILLA_CONFIG.media, ...(partial.media || {}) },
+    media: mergedMedia,
     theme: { ...DEFAULT_CUADRILLA_CONFIG.theme, ...(partial.theme || {}) },
   };
 }
@@ -71,7 +85,6 @@ export function subscribeCuadrillaCloud(onData, onStatus) {
     async (snap) => {
       try {
         if (!snap.exists()) {
-          // Si es la primera vez, sube automáticamente la base 2027 a Firestore
           await saveCuadrillaDataCloud(DEFAULT_CUADRILLA_CONFIG);
           onData(DEFAULT_CUADRILLA_CONFIG);
           onStatus?.({
@@ -120,9 +133,8 @@ export async function saveCuadrillaDataCloud(data) {
 
   try {
     const cleanMedia = { ...(data.media || {}) };
-
-    // Guardar imágenes base64 en documentos propios para no superar 1 MB en Firestore
     const assetWrites = [];
+
     for (const key of MEDIA_KEYS) {
       const val = cleanMedia[key];
       if (typeof val === 'string' && val.startsWith('data:image/')) {

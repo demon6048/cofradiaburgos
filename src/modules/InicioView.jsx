@@ -25,37 +25,25 @@ export default function InicioView({ data, onNavigate }) {
   }, [data.fechaInicioBaile]);
 
   return (
-    <div>
-      <section className="relative min-h-[82vh] flex items-center overflow-hidden">
-        <div
-          className="absolute inset-0 bg-cover bg-center"
-          style={{
-            backgroundImage: 'url(' + data.media.heroBgUrl + ')',
-          }}
-        />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(22,4,36,0.68) 0%, rgba(43,6,66,0.58) 50%, rgba(22,4,36,0.97) 100%)',
-          }}
-        />
-
-        <div className="relative z-10 max-w-7xl mx-auto px-4 py-14 w-full grid lg:grid-cols-12 gap-10 items-center">
+    <div className="pb-12">
+      {/* Hero limpio y transparente para lucir la Capa Inferior (nubes) atrás y la Capa Frente (flores) delante */}
+      <section className="relative min-h-[82vh] flex items-center">
+        <div className="relative z-10 max-w-6xl mx-auto px-6 sm:px-10 py-14 w-full grid lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-7 text-center lg:text-left">
-            <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-950/80 border border-yellow-400/50 text-teal-300 text-xs font-semibold tracking-widest uppercase mb-5">
+            <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-purple-950/75 border border-yellow-400/50 text-teal-300 text-xs font-semibold tracking-widest uppercase mb-5 backdrop-blur-md">
               <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
               {data.subtitulo} • {data.ciudad}
             </span>
 
-            <h1 className="font-festiva text-3xl sm:text-5xl lg:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-b from-yellow-200 via-yellow-400 to-amber-500 drop-shadow-[0_4px_18px_rgba(0,0,0,0.6)] leading-tight">
+            <h1 className="font-festiva text-3xl sm:text-5xl lg:text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-yellow-300 to-amber-500 drop-shadow-[0_6px_22px_rgba(0,0,0,0.85)] leading-tight">
               {data.nombre}
             </h1>
 
-            <p className="mt-4 text-purple-100/90 text-base sm:text-lg max-w-2xl mx-auto lg:mx-0">
+            <p className="mt-4 text-purple-100 text-base sm:text-lg max-w-2xl mx-auto lg:mx-0 drop-shadow-[0_2px_10px_rgba(0,0,0,0.8)]">
               {data.lema}
             </p>
 
+            {/* Cuenta regresiva */}
             <div className="mt-8 grid grid-cols-4 gap-2 sm:gap-4 max-w-md mx-auto lg:mx-0">
               {[
                 { label: 'Días', value: countdown.dias },
@@ -70,7 +58,7 @@ export default function InicioView({ data, onNavigate }) {
                   <div className="font-festiva text-xl sm:text-2xl font-bold text-yellow-300">
                     {String(item.value).padStart(2, '0')}
                   </div>
-                  <div className="text-[10px] uppercase tracking-widest text-purple-200/80">
+                  <div className="text-[10px] uppercase tracking-widest text-purple-200/85">
                     {item.label}
                   </div>
                 </div>
@@ -87,7 +75,7 @@ export default function InicioView({ data, onNavigate }) {
               </button>
               <button
                 onClick={() => onNavigate('invitacion')}
-                className="px-6 py-3 rounded-xl text-sm font-semibold uppercase tracking-wider border border-teal-400/60 bg-teal-500/15 text-teal-200 hover:bg-teal-500/25 flex items-center gap-2 transition"
+                className="px-6 py-3 rounded-xl text-sm font-semibold uppercase tracking-wider border border-teal-400/60 bg-purple-950/65 backdrop-blur-md text-teal-200 hover:bg-teal-500/25 flex items-center gap-2 transition"
               >
                 <Ticket className="w-4 h-4" />
                 Crear Invitación
@@ -95,11 +83,13 @@ export default function InicioView({ data, onNavigate }) {
             </div>
           </div>
 
+          {/* Tarjeta Escudo */}
           <div className="lg:col-span-5 flex justify-center">
-            <div className="glass-morado p-6 sm:p-8 rounded-3xl max-w-sm w-full text-center relative shadow-[0_0_50px_rgba(229,185,76,0.2)]">
+            <div className="glass-morado p-6 sm:p-8 rounded-3xl max-w-sm w-full text-center relative shadow-[0_0_50px_rgba(229,185,76,0.22)]">
               <img
                 src={data.media.logoUrl}
                 alt={data.nombre}
+                referrerPolicy="no-referrer"
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
                 }}
@@ -109,8 +99,8 @@ export default function InicioView({ data, onNavigate }) {
                 <p className="font-festiva text-yellow-300 font-bold tracking-wider">
                   FESTIVIDAD {data.anioFestividad}
                 </p>
-                <p className="text-xs text-purple-200/80 mt-1">
-                  {data.danzantes.length} integrantes registrados en la cuadrilla
+                <p className="text-xs text-purple-200/85 mt-1">
+                  05 al 09 de Enero • {data.danzantes.length} integrantes registrados
                 </p>
               </div>
             </div>
@@ -118,17 +108,18 @@ export default function InicioView({ data, onNavigate }) {
         </div>
       </section>
 
-      <section className="max-w-7xl mx-auto px-4 mt-12 grid md:grid-cols-3 gap-6">
+      {/* Accesos rápidos */}
+      <section className="max-w-6xl mx-auto px-6 sm:px-10 mt-6 grid md:grid-cols-3 gap-6">
         {[
           {
             title: 'Programa Oficial ' + data.anioFestividad,
-            desc: 'Consulta los días de baile, horarios de misa, adoraciones y descarga el programa en PDF.',
+            desc: 'Del 05 al 09 de enero: misas, adoraciones al Rey Burguitos, visitas, locreadas y gran despedida.',
             icon: Calendar,
             tab: 'programa',
           },
           {
             title: 'Nuestra Cuadrilla',
-            desc: 'Conoce a los Caporales, Corochanos, Turcos, Damas, Abanderados y Danzantes de Pampa.',
+            desc: 'Conoce a los Caporales, Guiadores, Corochanos, Turcos, Damas, Abanderados y Danzantes de Pampa.',
             icon: Users,
             tab: 'cuadrilla',
           },
@@ -152,7 +143,7 @@ export default function InicioView({ data, onNavigate }) {
               <h3 className="font-festiva text-lg font-bold text-yellow-200 group-hover:text-yellow-300">
                 {card.title}
               </h3>
-              <p className="text-sm text-purple-200/80 mt-2">{card.desc}</p>
+              <p className="text-sm text-purple-200/85 mt-2">{card.desc}</p>
               <span className="mt-4 inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider text-teal-300">
                 Explorar <ArrowRight className="w-3.5 h-3.5" />
               </span>

@@ -17,7 +17,6 @@ body {
   font-family: 'Cinzel', Georgia, serif;
 }
 
-/* Barra inferior multicolor con barrido de brillo dorado */
 .borde-arcoiris-dorado {
   position: relative;
   height: 3px;
@@ -47,7 +46,6 @@ body {
   100% { transform: translateX(420%); }
 }
 
-/* Filigrana dorada superior de cabecera */
 .filigrana-dorada {
   height: 1px;
   background: linear-gradient(
@@ -60,7 +58,6 @@ body {
   );
 }
 
-/* Efectos elegantes para pestañas de la cabecera */
 .nav-item-royal {
   position: relative;
   transition: color 0.25s ease, transform 0.25s ease, text-shadow 0.25s ease;
@@ -108,9 +105,10 @@ body {
 }
 
 .glass-morado {
-  background: linear-gradient(145deg, rgba(46, 9, 78, 0.8), rgba(20, 4, 34, 0.9));
-  border: 1px solid rgba(229, 185, 76, 0.28);
+  background: linear-gradient(145deg, rgba(42, 8, 72, 0.78), rgba(18, 3, 32, 0.88));
+  border: 1px solid rgba(229, 185, 76, 0.32);
   backdrop-filter: blur(12px);
+  box-shadow: 0 12px 34px rgba(8, 1, 16, 0.45);
 }
 
 .btn-dorado {
@@ -132,4 +130,31 @@ body {
 
 .animate-float-slow {
   animation: floatSlow 4s ease-in-out infinite;
+}
+
+/* Partículas doradas flotando entre el cielo y el contenido */
+@keyframes dustRise {
+  0% {
+    transform: translateY(0) scale(0.8);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.75;
+  }
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(-140px) scale(1.25);
+    opacity: 0;
+  }
+}
+
+.chispa-dorada {
+  position: absolute;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #fff3c4 0%, #e5b94c 55%, transparent 100%);
+  box-shadow: 0 0 10px rgba(229, 185, 76, 0.85);
+  animation: dustRise var(--dur, 9s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
 }

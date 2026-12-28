@@ -8,6 +8,7 @@ import {
 import Preloader from './ui/Preloader';
 import Navbar from './ui/Navbar';
 import Footer from './ui/Footer';
+import { CapaInferior, CapaFrente } from './ui/CapasEscenario';
 import InicioView from './modules/InicioView';
 import ProgramaView from './modules/ProgramaView';
 import HistoriaView from './modules/HistoriaView';
@@ -94,30 +95,22 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col relative">
-      {data.media.pageBgUrl && (
-        <div
-          className="fixed inset-0 -z-10 bg-cover bg-center bg-fixed pointer-events-none transition-opacity duration-500"
-          style={{
-            backgroundImage: 'url(' + data.media.pageBgUrl + ')',
-            opacity: data.media.pageBgOpacity ?? 0.22,
-          }}
-        />
-      )}
-      <div
-        className="fixed inset-0 -z-20 pointer-events-none"
-        style={{
-          background:
-            'radial-gradient(circle at top, var(--color-primary) 0%, var(--color-primary-dark) 68%)',
-        }}
-      />
+      {/* CAPA 1 (ATRÁS): Fondo de nubes + partículas doradas */}
+      <CapaInferior media={data.media} />
 
       {loading && <Preloader data={data} onFinish={() => setLoading(false)} />}
 
+      {/* CABECERA (z-40) */}
       <Navbar data={data} activeTab={activeTab} onChangeTab={setActiveTab} />
 
-      <main className="flex-1">{renderView()}</main>
+      {/* CAPA 2 (MEDIO): Contenido que se desliza entre las nubes y las flores */}
+      <main className="flex-1 relative z-10">{renderView()}</main>
+      <div className="relative z-10">
+        <Footer data={data} onOpenAdmin={() => setActiveTab('admin')} />
+      </div>
 
-      <Footer data={data} onOpenAdmin={() => setActiveTab('admin')} />
+      {/* CAPA 3 (FRENTE): Flores y filigranas en PNG transparente (no bloquea clics) */}
+      <CapaFrente media={data.media} />
     </div>
   );
 }

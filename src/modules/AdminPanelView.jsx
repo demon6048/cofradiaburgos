@@ -15,10 +15,15 @@ import {
   Cloud,
   CloudOff,
   RefreshCw,
+  Layers,
+  Sparkles,
 } from 'lucide-react';
 import { FIREBASE_CONFIG, PORTAL_ID } from '../config/firebaseConfig';
 
-function compressImageFile(file, maxWidth = 1200, quality = 0.74, keepAlpha = false) {
+const IMGUR_CAPA_INFERIOR = 'https://i.imgur.com/1fUPaz9.png';
+const IMGUR_CAPA_FRENTE = 'https://i.imgur.com/rbXBtW9.png';
+
+function compressImageFile(file, maxWidth = 1360, quality = 0.78, keepAlpha = false) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -31,11 +36,11 @@ function compressImageFile(file, maxWidth = 1200, quality = 0.74, keepAlpha = fa
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-        // WebP preserva transparencia con peso muy bajo para Firestore Spark
+        // WebP conserva transparencia intacta con peso muy reducido para Firestore
         const mime = keepAlpha ? 'image/webp' : 'image/jpeg';
         let result = canvas.toDataURL(mime, quality);
         if (result.length > 850000) {
-          result = canvas.toDataURL(mime, 0.55);
+          result = canvas.toDataURL(mime, 0.58);
         }
         resolve(result);
       };
@@ -114,21 +119,40 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
     }
   };
 
+  const aplicarCapasOficiales = () => {
+    setForm((prev) => ({
+      ...prev,
+      media: {
+        ...prev.media,
+        pageBgUrl: IMGUR_CAPA_INFERIOR,
+        heroBgUrl: IMGUR_CAPA_INFERIOR,
+        pageBgOpacity: 0.92,
+        capaFrenteUrl: IMGUR_CAPA_FRENTE,
+        capaFrenteOpacity: 0.98,
+        capaFrenteActiva: true,
+        capaFrenteModo: prev.media.capaFrenteModo || 'bajo-header',
+        particulasDoradas: true,
+      },
+    }));
+    notify('Capas oficiales cargadas. Presiona "Guardar en Nube" para aplicarlas.');
+  };
+
   const handleImageUpload = async (field, file) => {
     if (!file) return;
     try {
-      const isLogo = field === 'logoUrl';
+      const keepAlpha = field === 'logoUrl' || field === 'capaFrenteUrl';
+      const maxW = field === 'logoUrl' ? 550 : 1360;
       const dataUrl = await compressImageFile(
         file,
-        isLogo ? 550 : 1200,
-        isLogo ? 0.85 : 0.72,
-        isLogo
+        maxW,
+        keepAlpha ? 0.85 : 0.75,
+        keepAlpha
       );
       setForm((prev) => ({
         ...prev,
         media: { ...prev.media, [field]: dataUrl },
       }));
-      notify('Foto optimizada para Firebase. Presiona "Guardar en Nube" para publicarla.');
+      notify('Imagen optimizada (con transparencia conservada si aplica). Pulsa "Guardar en Nube".');
     } catch {
       notify('No se pudo procesar la imagen seleccionada.', 'error');
     }
@@ -317,7 +341,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
       {/* Pestañas internas del Panel */}
       <div className="flex flex-wrap gap-2">
         {[
-          { id: 'fondos', label: 'Identidad y Fondos', icon: ImageIcon },
+          { id: 'fondos', label: 'Capas, Fondos e Identidad', icon: Layers },
           { id: 'cuadrilla', label: 'La Cuadrilla (' + form.danzantes.length + ')', icon: Users },
           { id: 'mayordomia', label: 'Mayordomía (' + (form.mayordomia || []).length + ')', icon: Crown },
           { id: 'programa', label: 'Programa 2027', icon: Calendar },
@@ -341,21 +365,229 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
         })}
       </div>
 
-      {/* TAB 1: IDENTIDAD, FONDOS DE PANTALLA Y COLORES */}
+      {/* TAB 1: SISTEMA DE CAPAS VISUALES + IDENTIDAD */}
       {tab === 'fondos' && (
         <div className="space-y-6">
+          {/* Bloque principal: Capa Inferior + Capa Frente con vista previa en vivo */}
+          <div className="glass-morado rounded-2xl p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
+                  <Layers className="w-5 h-5" />
+                  Escenario en Capas (Capa Inferior + Texto + Capa Frente)
+                </h3>
+                <p className="text-xs text-purple-200/80 mt-0.5">
+                  El texto pasa por encima de la <b>Capa Inferior</b> y por detrás de la <b>Capa Frente (transparente)</b>.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={aplicarCapasOficiales}
+                className="px-3.5 py-2 rounded-xl bg-yellow-400/15 border border-yellow-400/45 text-yellow-200 text-xs font-semibold hover:bg-yellow-400/25 flex items-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Cargar Capas Imgur Oficiales
+              </button>
+            </div>
+
+            <div className="grid lg:grid-cols-12 gap-5 items-start">
+              {/* Vista previa combinada en vivo */}
+              <div className="lg:col-span-5 space-y-3">
+                <div className="relative aspect-video rounded-xl overflow-hidden border border-yellow-400/40 bg-[#160424] shadow-xl">
+                  {form.media.pageBgUrl && (
+                    <img
+                      src={form.media.pageBgUrl}
+                      alt="Capa Inferior"
+                      referrerPolicy="no-referrer"
+                      style={{ opacity: form.media.pageBgOpacity ?? 0.92 }}
+                      className="absolute inset-0 w-full h-full object-cover"
+                    />
+                  )}
+                  <div className="absolute inset-0 flex items-center justify-center p-4">
+                    <div className="px-4 py-2 rounded-lg bg-purple-950/75 border border-yellow-400/40 backdrop-blur-sm text-center">
+                      <p className="font-festiva text-xs font-bold text-yellow-300">
+                        TEXTO DEL PORTAL (CAPA MEDIA)
+                      </p>
+                      <p className="text-[10px] text-purple-200/85">
+                        Se desliza entre el fondo y las flores
+                      </p>
+                    </div>
+                  </div>
+                  {form.media.capaFrenteActiva !== false && form.media.capaFrenteUrl && (
+                    <img
+                      src={form.media.capaFrenteUrl}
+                      alt="Capa Frente"
+                      referrerPolicy="no-referrer"
+                      style={{ opacity: form.media.capaFrenteOpacity ?? 0.98 }}
+                      className="absolute inset-0 w-full h-full object-fill pointer-events-none"
+                    />
+                  )}
+                </div>
+
+                {/* Controles rápidos del escenario */}
+                <div className="p-3.5 rounded-xl bg-purple-950/75 border border-yellow-500/25 space-y-3">
+                  <label className="flex items-center justify-between text-xs text-purple-100 cursor-pointer">
+                    <span className="font-semibold text-yellow-200">Activar Capa Frente (Flores)</span>
+                    <input
+                      type="checkbox"
+                      checked={form.media.capaFrenteActiva !== false}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          media: { ...form.media, capaFrenteActiva: e.target.checked },
+                        })
+                      }
+                      className="accent-yellow-400 w-4 h-4"
+                    />
+                  </label>
+
+                  <label className="flex items-center justify-between text-xs text-purple-100 cursor-pointer">
+                    <span className="font-semibold text-yellow-200">Partículas doradas flotando</span>
+                    <input
+                      type="checkbox"
+                      checked={form.media.particulasDoradas !== false}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          media: { ...form.media, particulasDoradas: e.target.checked },
+                        })
+                      }
+                      className="accent-yellow-400 w-4 h-4"
+                    />
+                  </label>
+
+                  <div>
+                    <label className="text-[11px] text-purple-200 block mb-1">
+                      Posición de Capa Frente
+                    </label>
+                    <select
+                      value={form.media.capaFrenteModo || 'bajo-header'}
+                      onChange={(e) =>
+                        setForm({
+                          ...form,
+                          media: { ...form.media, capaFrenteModo: e.target.value },
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
+                    >
+                      <option value="bajo-header">Debajo de la cabecera (recomendado)</option>
+                      <option value="pantalla-completa">Pantalla completa (encima de esquinas superiores)</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Inputs de Capa Inferior y Capa Frente */}
+              <div className="lg:col-span-7 space-y-4">
+                {[
+                  {
+                    key: 'pageBgUrl',
+                    opacityKey: 'pageBgOpacity',
+                    defaultOpacity: 0.92,
+                    label: '1. Capa Inferior (Fondo completo — atrás del texto)',
+                    hint: 'Cielo amatista, nubes o fondo general del portal.',
+                  },
+                  {
+                    key: 'capaFrenteUrl',
+                    opacityKey: 'capaFrenteOpacity',
+                    defaultOpacity: 0.98,
+                    label: '2. Capa Frente (Diseño en PNG transparente — delante del texto)',
+                    hint: 'Rosas, azucenas y filigranas doradas con centro transparente.',
+                  },
+                ].map((layer) => (
+                  <div
+                    key={layer.key}
+                    className="p-4 rounded-xl bg-purple-950/75 border border-yellow-500/30 space-y-3"
+                  >
+                    <div>
+                      <label className="text-xs font-bold text-yellow-300 block">
+                        {layer.label}
+                      </label>
+                      <p className="text-[11px] text-purple-200/75">{layer.hint}</p>
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      <img
+                        src={form.media[layer.key]}
+                        alt={layer.label}
+                        referrerPolicy="no-referrer"
+                        className="w-16 h-12 rounded-lg object-cover border border-yellow-400/40 bg-[#1a052c] shrink-0"
+                      />
+                      <div className="flex-1 space-y-2">
+                        <input
+                          type="text"
+                          value={
+                            (form.media[layer.key] || '').startsWith('data:image/')
+                              ? '[Imagen subida y guardada en Firebase]'
+                              : form.media[layer.key] || ''
+                          }
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              media: { ...form.media, [layer.key]: e.target.value },
+                            })
+                          }
+                          placeholder="https://i.imgur.com/..."
+                          className="w-full px-3 py-1.5 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
+                        />
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-500/20 border border-teal-400/45 text-teal-200 text-[11px] font-semibold cursor-pointer hover:bg-teal-500/30">
+                          <Upload className="w-3.5 h-3.5" />
+                          Subir desde PC
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={(e) => handleImageUpload(layer.key, e.target.files?.[0])}
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] text-purple-200 mb-1">
+                        <span className="flex items-center gap-1">
+                          <Sliders className="w-3 h-3 text-yellow-300" />
+                          Intensidad / Opacidad
+                        </span>
+                        <span className="font-mono text-teal-300">
+                          {Math.round((form.media[layer.opacityKey] ?? layer.defaultOpacity) * 100)}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.02"
+                        value={form.media[layer.opacityKey] ?? layer.defaultOpacity}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            media: {
+                              ...form.media,
+                              [layer.opacityKey]: parseFloat(e.target.value),
+                            },
+                          })
+                        }
+                        className="w-full accent-yellow-400"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
           <div className="grid lg:grid-cols-2 gap-6">
+            {/* Escudo y fondo de invitaciones */}
             <div className="glass-morado rounded-2xl p-6 space-y-4">
               <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
                 <ImageIcon className="w-5 h-5" />
-                Fondos de Pantalla e Imágenes Editables
+                Escudo e Invitaciones
               </h3>
 
               {[
-                { key: 'pageBgUrl', label: 'Foto de Fondo de Pantalla General (todo el portal)' },
-                { key: 'heroBgUrl', label: 'Foto de Portada Principal (Inicio / Hero)' },
                 { key: 'logoUrl', label: 'Escudo / Logo de la Cuadrilla' },
-                { key: 'invitacionBgUrl', label: 'Fondo Editable para Invitaciones' },
+                { key: 'invitacionBgUrl', label: 'Fondo Editable para Tarjetas de Invitación' },
               ].map((imgField) => (
                 <div
                   key={imgField.key}
@@ -368,10 +600,11 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                     <img
                       src={form.media[imgField.key]}
                       alt={imgField.label}
+                      referrerPolicy="no-referrer"
                       onError={(e) => {
                         e.currentTarget.style.opacity = '0.2';
                       }}
-                      className="w-14 h-14 rounded-lg object-cover border border-yellow-400/40 bg-purple-900 shrink-0"
+                      className="w-14 h-14 rounded-lg object-contain border border-yellow-400/40 bg-purple-900 shrink-0"
                     />
                     <div className="flex-1 space-y-2">
                       <input
@@ -405,109 +638,11 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                 </div>
               ))}
 
-              <div className="p-3.5 rounded-xl bg-purple-950/75 border border-yellow-500/25">
-                <div className="flex items-center justify-between text-xs text-purple-200 mb-2">
-                  <span className="flex items-center gap-1.5 font-semibold text-yellow-200">
-                    <Sliders className="w-3.5 h-3.5" />
-                    Visibilidad del Fondo de Pantalla General
-                  </span>
-                  <span className="font-mono text-teal-300">
-                    {Math.round((form.media.pageBgOpacity ?? 0.22) * 100)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="0.6"
-                  step="0.02"
-                  value={form.media.pageBgOpacity ?? 0.22}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      media: { ...form.media, pageBgOpacity: parseFloat(e.target.value) },
-                    })
-                  }
-                  className="w-full accent-yellow-400"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-6">
-              <div className="glass-morado rounded-2xl p-6 space-y-3.5">
-                <h3 className="font-festiva text-lg font-bold text-yellow-300">
-                  Datos Institucionales
-                </h3>
-                <div>
-                  <label className="text-xs text-purple-200 block mb-1">Nombre de la Cuadrilla</label>
-                  <input
-                    type="text"
-                    value={form.nombre}
-                    onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs text-purple-200 block mb-1">Local Institucional</label>
-                  <input
-                    type="text"
-                    value={form.localInstitucional || ''}
-                    onChange={(e) => setForm({ ...form, localInstitucional: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
-                  />
-                </div>
-                <div className="grid grid-cols-3 gap-3">
-                  <div>
-                    <label className="text-xs text-purple-200 block mb-1">Año</label>
-                    <input
-                      type="text"
-                      value={form.anioFestividad}
-                      onChange={(e) => setForm({ ...form, anioFestividad: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-purple-200 block mb-1">WhatsApp</label>
-                    <input
-                      type="text"
-                      value={form.whatsapp}
-                      onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-purple-200 block mb-1">PIN Admin</label>
-                    <input
-                      type="text"
-                      value={form.adminPin || '2027'}
-                      onChange={(e) => setForm({ ...form, adminPin: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="text-xs text-purple-200 block mb-1">
-                    Enlace del Programa en PDF (opcional)
-                  </label>
-                  <input
-                    type="text"
-                    value={form.media.programaPdfUrl || ''}
-                    placeholder="https://..."
-                    onChange={(e) =>
-                      setForm({
-                        ...form,
-                        media: { ...form.media, programaPdfUrl: e.target.value },
-                      })
-                    }
-                    className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="glass-morado rounded-2xl p-6 space-y-4">
-                <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
-                  <Palette className="w-5 h-5" />
+              <div className="pt-2">
+                <h4 className="font-festiva text-sm font-bold text-yellow-300 flex items-center gap-2 mb-3">
+                  <Palette className="w-4 h-4" />
                   Paleta de Colores (Editable por Cuadrilla)
-                </h3>
+                </h4>
                 <div className="grid grid-cols-2 gap-3">
                   {[
                     { key: 'primary', label: 'Principal' },
@@ -517,9 +652,9 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   ].map((c) => (
                     <div
                       key={c.key}
-                      className="p-3 rounded-xl bg-purple-950/75 border border-purple-500/25"
+                      className="p-2.5 rounded-xl bg-purple-950/75 border border-purple-500/25"
                     >
-                      <label className="text-xs text-purple-200 block mb-1.5">{c.label}</label>
+                      <label className="text-[11px] text-purple-200 block mb-1">{c.label}</label>
                       <div className="flex items-center gap-2">
                         <input
                           type="color"
@@ -530,7 +665,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                               theme: { ...form.theme, [c.key]: e.target.value },
                             })
                           }
-                          className="h-8 w-11 rounded cursor-pointer bg-transparent"
+                          className="h-7 w-10 rounded cursor-pointer bg-transparent"
                         />
                         <span className="text-xs font-mono text-yellow-200">
                           {form.theme[c.key]}
@@ -541,11 +676,82 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                 </div>
               </div>
             </div>
+
+            {/* Datos institucionales */}
+            <div className="glass-morado rounded-2xl p-6 space-y-3.5">
+              <h3 className="font-festiva text-lg font-bold text-yellow-300">
+                Datos Institucionales
+              </h3>
+              <div>
+                <label className="text-xs text-purple-200 block mb-1">Nombre de la Cuadrilla</label>
+                <input
+                  type="text"
+                  value={form.nombre}
+                  onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
+                />
+              </div>
+              <div>
+                <label className="text-xs text-purple-200 block mb-1">Local Institucional</label>
+                <input
+                  type="text"
+                  value={form.localInstitucional || ''}
+                  onChange={(e) => setForm({ ...form, localInstitucional: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="text-xs text-purple-200 block mb-1">Año</label>
+                  <input
+                    type="text"
+                    value={form.anioFestividad}
+                    onChange={(e) => setForm({ ...form, anioFestividad: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-purple-200 block mb-1">WhatsApp</label>
+                  <input
+                    type="text"
+                    value={form.whatsapp}
+                    onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs text-purple-200 block mb-1">PIN Admin</label>
+                  <input
+                    type="text"
+                    value={form.adminPin || '2027'}
+                    onChange={(e) => setForm({ ...form, adminPin: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs text-purple-200 block mb-1">
+                  Enlace del Programa en PDF (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={form.media.programaPdfUrl || ''}
+                  placeholder="https://..."
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      media: { ...form.media, programaPdfUrl: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
+                />
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-      {/* TAB 2: GESTIÓN DE DANZANTES (LA CUADRILLA) */}
+      {/* TAB 2: GESTIÓN DE DANZANTES */}
       {tab === 'cuadrilla' && (
         <div className="glass-morado rounded-2xl p-6 space-y-5">
           <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">

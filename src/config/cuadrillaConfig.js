@@ -14,10 +14,15 @@ export const DEFAULT_CUADRILLA_CONFIG = {
 
   media: {
     logoUrl: '/images/logo-cuadrilla.png',
-    heroBgUrl: '/images/hero-cuadrilla.png',
-    pageBgUrl: '/images/hero-cuadrilla.png',
-    pageBgOpacity: 0.22,
-    invitacionBgUrl: '/images/hero-cuadrilla.png',
+    heroBgUrl: 'https://i.imgur.com/1fUPaz9.png',
+    pageBgUrl: 'https://i.imgur.com/1fUPaz9.png',
+    pageBgOpacity: 0.92,
+    capaFrenteUrl: 'https://i.imgur.com/rbXBtW9.png',
+    capaFrenteOpacity: 0.98,
+    capaFrenteActiva: true,
+    capaFrenteModo: 'bajo-header', // 'bajo-header' | 'pantalla-completa'
+    particulasDoradas: true,
+    invitacionBgUrl: 'https://i.imgur.com/1fUPaz9.png',
     programaPdfUrl: '',
   },
 
