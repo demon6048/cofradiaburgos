@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ShieldCheck, Sparkles, MessageCircle, Phone, Code2 } from 'lucide-react';
 
 function formatPhoneDisplay(raw) {
@@ -19,6 +19,12 @@ function buildCreatorWaPhone(raw) {
 }
 
 export default function Footer({ data, onOpenAdmin }) {
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [data.media?.logoUrl]);
+
   const creadorNombre = data.creador?.nombre || 'J. Vizcarra';
   const rawFromData = data.creador?.whatsapp;
   const creadorRaw =
@@ -43,18 +49,18 @@ export default function Footer({ data, onOpenAdmin }) {
     <footer className="mt-16 border-t border-yellow-500/25 bg-[#11031c]/95 backdrop-blur-md pb-20 md:pb-12">
       <div className="borde-arcoiris-dorado opacity-75" />
 
-      {/* Bloque institucional de la cuadrilla */}
       <div className="max-w-7xl mx-auto px-4 pt-9 pb-7 flex flex-col md:flex-row items-center justify-between gap-6">
         <div className="flex items-center gap-4 text-center md:text-left">
-          <img
-            src={data.media.logoUrl}
-            alt="Escudo"
-            referrerPolicy="no-referrer"
-            onError={(e) => {
-              e.currentTarget.style.display = 'none';
-            }}
-            className="h-14 w-14 object-contain"
-          />
+          {data.media?.logoUrl && !logoFailed && (
+            <img
+              key={data.media.logoUrl}
+              src={data.media.logoUrl}
+              alt="Escudo"
+              referrerPolicy="no-referrer"
+              onError={() => setLogoFailed(true)}
+              className="h-14 w-14 object-contain"
+            />
+          )}
           <div>
             <h3 className="font-festiva text-base font-bold text-yellow-300">
               {data.nombre}
@@ -80,7 +86,6 @@ export default function Footer({ data, onOpenAdmin }) {
         </div>
       </div>
 
-      {/* Franja de Créditos y Contacto Comercial */}
       <div className="border-t border-yellow-500/20 bg-[#0b0114]/90">
         <div className="max-w-5xl mx-auto px-4 py-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
           <div className="space-y-1">
@@ -88,9 +93,7 @@ export default function Footer({ data, onOpenAdmin }) {
               <Code2 className="w-3.5 h-3.5 text-teal-300" />
               Creado por <span className="font-festiva tracking-wide">{creadorNombre}</span>
             </p>
-            <p className="text-[11px] sm:text-xs text-purple-200/80">
-              {creadorCta}
-            </p>
+            <p className="text-[11px] sm:text-xs text-purple-200/80">{creadorCta}</p>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-2.5">

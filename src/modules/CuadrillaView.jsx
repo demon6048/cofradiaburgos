@@ -1,7 +1,17 @@
 import React, { useState } from 'react';
-import { Users, Search, Award } from 'lucide-react';
+import { Users, Search, Award, Heart } from 'lucide-react';
 
-const ROLES = ['Todos', 'Caporal', 'Guiador', 'Pampa', 'Corochano', 'Turco', 'Dama', 'Abanderado'];
+const ROLES = [
+  'Todos',
+  'Caporal',
+  'Guiador',
+  'Pampa',
+  'Corochano',
+  'Turco',
+  'Dama',
+  'Abanderado',
+  'Cargadora',
+];
 
 export default function CuadrillaView({ data }) {
   const [rolFiltro, setRolFiltro] = useState('Todos');
@@ -12,7 +22,8 @@ export default function CuadrillaView({ data }) {
     const matchRol = rolFiltro === 'Todos' || d.rol === rolFiltro;
     const matchTexto =
       d.nombre.toLowerCase().includes(busqueda.toLowerCase()) ||
-      (d.cuadrilla || '').toLowerCase().includes(busqueda.toLowerCase());
+      (d.cuadrilla || '').toLowerCase().includes(busqueda.toLowerCase()) ||
+      (d.rol || '').toLowerCase().includes(busqueda.toLowerCase());
     return matchRol && matchTexto;
   });
 
@@ -30,7 +41,7 @@ export default function CuadrillaView({ data }) {
             La Cuadrilla
           </h2>
           <p className="text-xs text-purple-200/80 mt-1">
-            Total registrados: <b className="text-yellow-300">{danzantes.length}</b> integrantes (editable desde el Panel de Control).
+            Total registrados: <b className="text-yellow-300">{danzantes.length}</b> integrantes (incluyendo danzantes, personajes y cargadoras).
           </p>
         </div>
 
@@ -40,13 +51,12 @@ export default function CuadrillaView({ data }) {
             type="text"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar danzante o fila..."
+            placeholder="Buscar integrante o rol..."
             className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-purple-950/85 border border-yellow-500/30 text-sm text-white placeholder-purple-300/60 focus:outline-none focus:border-yellow-400"
           />
         </div>
       </div>
 
-      {/* Filtros con contador por personaje */}
       <div className="flex flex-wrap gap-2 mb-8">
         {ROLES.map((rol) => (
           <button
@@ -59,7 +69,7 @@ export default function CuadrillaView({ data }) {
                 : 'glass-morado text-purple-200 hover:border-yellow-400/60')
             }
           >
-            <span>{rol}</span>
+            <span>{rol === 'Cargadora' ? 'Cargadoras' : rol}</span>
             <span className="opacity-75 text-[10px]">({countByRol(rol)})</span>
           </button>
         ))}
@@ -75,12 +85,15 @@ export default function CuadrillaView({ data }) {
               <img
                 src={d.fotoUrl}
                 alt={d.nombre}
+                referrerPolicy="no-referrer"
                 className="w-14 h-14 rounded-xl object-cover border border-yellow-400/50 shrink-0"
               />
             ) : (
               <div className="w-14 h-14 rounded-xl bg-gradient-to-br from-yellow-400/25 to-purple-700/45 border border-yellow-400/40 flex items-center justify-center text-yellow-300 shrink-0">
                 {d.rol === 'Caporal' ? (
                   <Award className="w-6 h-6" />
+                ) : d.rol === 'Cargadora' ? (
+                  <Heart className="w-6 h-6 text-pink-300" />
                 ) : (
                   <Users className="w-6 h-6" />
                 )}
@@ -88,7 +101,14 @@ export default function CuadrillaView({ data }) {
             )}
 
             <div className="min-w-0">
-              <span className="text-[10px] uppercase tracking-widest px-2 py-0.5 rounded bg-teal-500/20 text-teal-300 font-bold">
+              <span
+                className={
+                  'text-[10px] uppercase tracking-widest px-2 py-0.5 rounded font-bold ' +
+                  (d.rol === 'Cargadora'
+                    ? 'bg-pink-500/20 text-pink-200'
+                    : 'bg-teal-500/20 text-teal-300')
+                }
+              >
                 {d.rol}
               </span>
               <h3 className="font-festiva text-base font-bold text-white mt-1 truncate">
@@ -104,7 +124,7 @@ export default function CuadrillaView({ data }) {
 
       {filtrados.length === 0 && (
         <div className="glass-morado rounded-2xl p-8 text-center text-purple-200/80">
-          No hay danzantes que coincidan con el filtro actual. Puedes agregarlos desde el Panel de Control.
+          No hay integrantes que coincidan con el filtro actual. Puedes agregarlos desde el Panel de Control.
         </div>
       )}
     </section>

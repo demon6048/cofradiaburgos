@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Users, Sparkles, Ticket, ArrowRight } from 'lucide-react';
+import GaleriaCarrusel from '../ui/GaleriaCarrusel';
 
 function getCountdown(targetIso) {
   const diff = new Date(targetIso).getTime() - Date.now();
@@ -16,6 +17,11 @@ function getCountdown(targetIso) {
 
 export default function InicioView({ data, onNavigate }) {
   const [countdown, setCountdown] = useState(() => getCountdown(data.fechaInicioBaile));
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [data.media?.logoUrl]);
 
   useEffect(() => {
     const id = setInterval(() => {
@@ -26,7 +32,6 @@ export default function InicioView({ data, onNavigate }) {
 
   return (
     <div className="pb-12">
-      {/* Hero limpio y transparente para lucir la Capa Inferior (nubes) atrás y la Capa Frente (flores) delante */}
       <section className="relative min-h-[82vh] flex items-center">
         <div className="relative z-10 max-w-6xl mx-auto px-6 sm:px-10 py-14 w-full grid lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-7 text-center lg:text-left">
@@ -43,7 +48,6 @@ export default function InicioView({ data, onNavigate }) {
               {data.lema}
             </p>
 
-            {/* Cuenta regresiva */}
             <div className="mt-8 grid grid-cols-4 gap-2 sm:gap-4 max-w-md mx-auto lg:mx-0">
               {[
                 { label: 'Días', value: countdown.dias },
@@ -83,18 +87,18 @@ export default function InicioView({ data, onNavigate }) {
             </div>
           </div>
 
-          {/* Tarjeta Escudo */}
           <div className="lg:col-span-5 flex justify-center">
             <div className="glass-morado p-6 sm:p-8 rounded-3xl max-w-sm w-full text-center relative shadow-[0_0_50px_rgba(229,185,76,0.22)]">
-              <img
-                src={data.media.logoUrl}
-                alt={data.nombre}
-                referrerPolicy="no-referrer"
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                }}
-                className="w-52 h-52 sm:w-64 sm:h-64 mx-auto object-contain animate-float-slow drop-shadow-[0_10px_25px_rgba(0,0,0,0.65)]"
-              />
+              {data.media?.logoUrl && !logoFailed && (
+                <img
+                  key={data.media.logoUrl}
+                  src={data.media.logoUrl}
+                  alt={data.nombre}
+                  referrerPolicy="no-referrer"
+                  onError={() => setLogoFailed(true)}
+                  className="w-52 h-52 sm:w-64 sm:h-64 mx-auto object-contain animate-float-slow drop-shadow-[0_10px_25px_rgba(0,0,0,0.65)]"
+                />
+              )}
               <div className="mt-4 pt-4 border-t border-yellow-500/25">
                 <p className="font-festiva text-yellow-300 font-bold tracking-wider">
                   FESTIVIDAD {data.anioFestividad}
@@ -108,7 +112,6 @@ export default function InicioView({ data, onNavigate }) {
         </div>
       </section>
 
-      {/* Accesos rápidos */}
       <section className="max-w-6xl mx-auto px-6 sm:px-10 mt-6 grid md:grid-cols-3 gap-6">
         {[
           {
@@ -119,7 +122,7 @@ export default function InicioView({ data, onNavigate }) {
           },
           {
             title: 'Nuestra Cuadrilla',
-            desc: 'Conoce a los Caporales, Guiadores, Corochanos, Turcos, Damas, Abanderados y Danzantes de Pampa.',
+            desc: 'Conoce a los Caporales, Guiadores, Corochanos, Turcos, Damas, Abanderados, Cargadoras y Danzantes de Pampa.',
             icon: Users,
             tab: 'cuadrilla',
           },
@@ -151,6 +154,12 @@ export default function InicioView({ data, onNavigate }) {
           );
         })}
       </section>
+
+      {/* Carrusel de Fotos Responsive (Web y Celular) */}
+      <GaleriaCarrusel
+        fotos={data.galeria}
+        titulo={'Galería ' + data.nombre}
+      />
     </div>
   );
 }

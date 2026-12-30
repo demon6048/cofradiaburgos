@@ -4,6 +4,11 @@ import { Menu, X, ShieldCheck, Sparkles } from 'lucide-react';
 export default function Navbar({ data, activeTab, onChangeTab }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [logoFailed, setLogoFailed] = useState(false);
+
+  useEffect(() => {
+    setLogoFailed(false);
+  }, [data.media?.logoUrl]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 28);
@@ -25,7 +30,6 @@ export default function Navbar({ data, activeTab, onChangeTab }) {
 
   return (
     <header className="sticky top-0 z-40">
-      {/* Cinta institucional superior (se oculta suavemente al bajar) */}
       <div
         className={
           'overflow-hidden transition-all duration-300 bg-[#11021d] border-b border-yellow-500/20 ' +
@@ -43,10 +47,8 @@ export default function Navbar({ data, activeTab, onChangeTab }) {
         </div>
       </div>
 
-      {/* Filigrana superior */}
       <div className="filigrana-dorada w-full" />
 
-      {/* Barra principal con cristal morado imperial */}
       <div
         className={
           'w-full transition-all duration-300 backdrop-blur-xl ' +
@@ -66,22 +68,23 @@ export default function Navbar({ data, activeTab, onChangeTab }) {
             (scrolled ? 'h-16' : 'h-16 md:h-20')
           }
         >
-          {/* Escudo con aura dorada */}
           <button
             onClick={() => handleSelect('inicio')}
             className="flex items-center gap-2.5 text-left shrink-0 group"
           >
-            <img
-              src={data.media.logoUrl}
-              alt="Escudo"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-              }}
-              className={
-                'object-contain escudo-aura transition-all duration-300 ' +
-                (scrolled ? 'h-10 w-10' : 'h-12 w-12 md:h-14 md:w-14')
-              }
-            />
+            {data.media?.logoUrl && !logoFailed && (
+              <img
+                key={data.media.logoUrl}
+                src={data.media.logoUrl}
+                alt="Escudo"
+                referrerPolicy="no-referrer"
+                onError={() => setLogoFailed(true)}
+                className={
+                  'object-contain escudo-aura transition-all duration-300 ' +
+                  (scrolled ? 'h-10 w-10' : 'h-12 w-12 md:h-14 md:w-14')
+                }
+              />
+            )}
             <div className="lg:hidden leading-tight">
               <div className="font-festiva text-xs font-bold text-yellow-300 line-clamp-1">
                 {data.nombre}
@@ -90,7 +93,6 @@ export default function Navbar({ data, activeTab, onChangeTab }) {
             </div>
           </button>
 
-          {/* Menú Escritorio con halo y diamante dorado */}
           <nav className="hidden lg:flex items-center justify-center gap-4 xl:gap-6 flex-1">
             {navItems.map((item) => {
               const isActive = activeTab === item.id;
@@ -117,7 +119,6 @@ export default function Navbar({ data, activeTab, onChangeTab }) {
             })}
           </nav>
 
-          {/* Panel Admin + Menú móvil */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={() => handleSelect('admin')}
@@ -144,10 +145,8 @@ export default function Navbar({ data, activeTab, onChangeTab }) {
         </div>
       </div>
 
-      {/* Línea inferior arcoíris dorado con brillo animado */}
       <div className="borde-arcoiris-dorado w-full" />
 
-      {/* Menú lateral desplegable en móvil */}
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 top-16 z-40 bg-black/75 backdrop-blur-sm">
           <div className="w-72 max-w-[82vw] h-full bg-[#1a052c]/95 border-r border-yellow-500/35 p-5 flex flex-col gap-2 overflow-y-auto">

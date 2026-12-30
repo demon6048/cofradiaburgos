@@ -46,15 +46,16 @@ function normalizeImageUrl(raw) {
   if (trimmed.startsWith('data:') || trimmed.startsWith('/')) return trimmed;
 
   let url = trimmed.replace(/^http:\/\//i, 'https://');
-  // Convertir enlace de página Imgur (imgur.com/abc1234) a enlace directo (i.imgur.com/abc1234.png)
-  const imgurSingle = url.match(/^https:\/\/(?:www\.|m\.)?imgur\.com\/([a-zA-Z0-9]+)(?:\/?|\?.*)?$/i);
+  const imgurSingle = url.match(
+    /^https:\/\/(?:www\.|m\.)?imgur\.com\/([a-zA-Z0-9]{5,12})(?:\/?|\?.*)?$/i
+  );
   if (imgurSingle && imgurSingle[1]) {
     url = 'https://i.imgur.com/' + imgurSingle[1] + '.png';
   }
   return url;
 }
 
-// Carga inteligente de imagen para Canvas: evita choque de caché CORS con Chrome/Edge
+// Orden óptimo para Imgur: primero carga directa limpia (como en Parche 10), luego fetch Blob, y respaldo visual sin CORS
 async function loadImageForCanvas(rawSrc) {
   const src = normalizeImageUrl(rawSrc);
   if (!src) return { img: null, tainted: false, cleanup: () => {} };
@@ -69,7 +70,7 @@ async function loadImageForCanvas(rawSrc) {
       img.src = url;
     });
 
-  // 1. Imágenes locales o base64: carga directa y limpia
+  // 1. Locales o Base64
   if (src.startsWith('data:') || src.startsWith('/')) {
     try {
       const img = await loadTag(src, false);
@@ -79,7 +80,15 @@ async function loadImageForCanvas(rawSrc) {
     }
   }
 
-  // 2. Fetch CORS con cache:'no-store' -> Blob local (nunca choca con la caché de <img>)
+  // 2. Carga directa Imgur con CORS (sin parámetros extra para evitar bloqueos de CDN)
+  try {
+    const img = await loadTag(src, true);
+    return { img, tainted: false, cleanup: () => {} };
+  } catch {
+    // Sigue al siguiente intento
+  }
+
+  // 3. Si Chrome bloqueó por caché previa sin CORS, traer Blob fresco
   try {
     const resp = await fetch(src, {
       mode: 'cors',
@@ -97,19 +106,10 @@ async function loadImageForCanvas(rawSrc) {
       };
     }
   } catch {
-    // Continúa al siguiente método
+    // Sigue al respaldo visual
   }
 
-  // 3. Intento directo con crossOrigin + parámetro anticaché
-  try {
-    const sep = src.includes('?') ? '&' : '?';
-    const img = await loadTag(src + sep + 'cb=' + Date.now(), true);
-    return { img, tainted: false, cleanup: () => {} };
-  } catch {
-    // Continúa al respaldo visual
-  }
-
-  // 4. Respaldo visual sin CORS (garantiza que la imagen SIEMPRE se vea en pantalla)
+  // 4. Respaldo visual sin CORS (la tarjeta siempre se dibuja en pantalla)
   try {
     const img = await loadTag(src, false);
     return { img, tainted: true, cleanup: () => {} };
@@ -259,7 +259,6 @@ export default function InvitacionCanvas({ data }) {
   const [copiado, setCopiado] = useState(false);
   const [aviso, setAviso] = useState('');
 
-  // Configuración controlada desde el Panel de Control (apagadas por defecto para artes completos)
   const mostrarEscudo = data.media?.invitacionMostrarEscudo === true;
   const mostrarCajas = data.media?.invitacionMostrarCajas === true;
 
@@ -375,7 +374,6 @@ export default function InvitacionCanvas({ data }) {
         ctx.drawImage(bgRes.img, (W - nw) / 2, (H - nh) / 2, nw, nh);
       }
 
-      // Escudo opcional (solo si se activó en Panel de Control)
       if (mostrarEscudo && logoRes.img) {
         const maxSize = 360;
         const ratio = Math.min(maxSize / logoRes.img.width, maxSize / logoRes.img.height);
@@ -390,7 +388,6 @@ export default function InvitacionCanvas({ data }) {
 
       ctx.textAlign = 'center';
 
-      // Cajas oscuras opcionales (solo si se activó en Panel de Control)
       if (mostrarCajas) {
         const drawSoftBox = (z, border) => {
           ctx.save();
@@ -407,7 +404,7 @@ export default function InvitacionCanvas({ data }) {
         drawSoftBox(zones.pasaje, 'rgba(0, 191, 165, 0.45)');
       }
 
-      // 1A. "Con especial devoción para:" ARRIBA DE LA CINTA en caligrafía Great Vibes
+      // 1A. "Con especial devoción para:"
       ctx.save();
       ctx.textBaseline = 'alphabetic';
       ctx.shadowColor = 'rgba(14, 2, 26, 0.95)';
@@ -424,7 +421,7 @@ export default function InvitacionCanvas({ data }) {
       ctx.fillText('Con especial devoción para:', W / 2, zones.devocion.baselineY);
       ctx.restore();
 
-      // 1B. NOMBRE AL CENTRO EXACTO DE LA CINTA MORADA
+      // 1B. Nombre centrado en cinta
       ctx.save();
       ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(10, 1, 20, 0.95)';
@@ -454,7 +451,7 @@ export default function InvitacionCanvas({ data }) {
       ctx.fillText(nombreTexto, W / 2, zones.cintaNombre.centerY, maxNombreWidth);
       ctx.restore();
 
-      // 2. MENSAJE DE INVITACIÓN en serif virreinal
+      // 2. Mensaje de invitación
       ctx.save();
       ctx.textBaseline = 'alphabetic';
       ctx.shadowColor = 'rgba(10, 2, 22, 0.95)';
@@ -475,7 +472,7 @@ export default function InvitacionCanvas({ data }) {
       );
       ctx.restore();
 
-      // 3. MENSAJE BÍBLICO / FE en cursiva virreinal
+      // 3. Mensaje bíblico / fe
       ctx.save();
       ctx.textBaseline = 'alphabetic';
       ctx.shadowColor = 'rgba(10, 2, 22, 0.95)';
@@ -552,7 +549,7 @@ export default function InvitacionCanvas({ data }) {
     const blob = await exportarCanvasBlob('image/png', 1);
     if (!blob) {
       setAviso(
-        'El servidor de esa imagen bloquea la descarga directa (CORS). Usa un enlace directo de i.imgur.com o sube el modelo desde tu PC en el Panel de Control.'
+        'El servidor externo de esa imagen bloquea la descarga directa (CORS). Sube el modelo desde tu PC en Panel de Control → "Invitaciones (3)" para exportarla sin bloqueos.'
       );
       return;
     }
@@ -576,7 +573,7 @@ export default function InvitacionCanvas({ data }) {
 
       if (!jpgBlob) {
         setAviso(
-          'El enlace de esa imagen bloquea la exportación (CORS). Usa un enlace directo i.imgur.com/...png o sube la imagen desde tu PC en el Panel de Control.'
+          'No se pudo exportar la foto por bloqueo CORS de ese enlace externo. Sube el modelo desde tu PC en Panel de Control → "Invitaciones (3)" para enviarla siempre sin bloqueos.'
         );
         setEnviando(false);
         return;
@@ -697,13 +694,13 @@ export default function InvitacionCanvas({ data }) {
 
       {!imagenCargadaOk && (
         <div className="mb-6 p-3.5 rounded-xl bg-rose-500/20 border border-rose-400/50 text-rose-100 text-xs sm:text-sm">
-          No se pudo cargar la imagen del <b>{modeloActual.nombre}</b>. Verifica en el Panel de Control que el enlace sea directo (<code>https://i.imgur.com/....png</code> o <code>.jpg</code>).
+          No se pudo cargar la imagen del <b>{modeloActual.nombre}</b>. Verifica en el Panel de Control que el enlace sea directo (<code>https://i.imgur.com/....jpg</code> o <code>.png</code>) o súbela desde tu PC.
         </div>
       )}
 
       <div className="grid lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-6 space-y-5">
-          {/* SELECTOR DE 3 MODELOS (sin crossOrigin en miniaturas para evitar bloqueo de caché) */}
+          {/* SELECTOR DE 3 MODELOS */}
           <div className="glass-morado rounded-2xl p-5 space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-xs uppercase tracking-wider text-yellow-300 font-bold flex items-center gap-2">
@@ -733,6 +730,7 @@ export default function InvitacionCanvas({ data }) {
                     <div className="aspect-[9/14] w-full bg-[#1a052c] relative overflow-hidden">
                       {m.url && (
                         <img
+                          key={m.url}
                           src={m.url}
                           alt={m.nombre}
                           referrerPolicy="no-referrer"
@@ -756,7 +754,6 @@ export default function InvitacionCanvas({ data }) {
             </div>
           </div>
 
-          {/* FORMULARIO: NOMBRE, MENSAJE, PASAJE Y ENVÍO CON FOTO */}
           <div className="glass-morado rounded-2xl p-6 space-y-4">
             <div>
               <label className="text-xs uppercase tracking-wider text-yellow-300 font-semibold block mb-1.5">
@@ -890,7 +887,6 @@ export default function InvitacionCanvas({ data }) {
             </div>
           </div>
 
-          {/* HERRAMIENTAS DE PRUEBA Y CALIBRACIÓN */}
           <div className="glass-morado rounded-2xl overflow-hidden">
             <button
               type="button"
@@ -947,7 +943,6 @@ export default function InvitacionCanvas({ data }) {
           </div>
         </div>
 
-        {/* VISTA PREVIA 9:16 */}
         <div className="lg:col-span-6 flex flex-col items-center">
           <div className="glass-morado p-3 sm:p-4 rounded-[2rem] w-full max-w-[360px] shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
             <div className="flex items-center justify-between px-2 pb-2 text-[10px] uppercase tracking-widest text-purple-200/80">

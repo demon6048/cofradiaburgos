@@ -27,6 +27,9 @@ import {
   Download,
   Eye,
   EyeOff,
+  Camera,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-react';
 import { FIREBASE_CONFIG, PORTAL_ID } from '../config/firebaseConfig';
 import { fetchCuadrillaFromServer } from '../services/storageService';
@@ -37,11 +40,24 @@ const PRESET_MOVIL_FONDO = 'https://i.imgur.com/zjDAPys.png';
 const PRESET_MOVIL_FRENTE = 'https://i.imgur.com/n1x3onb.png';
 const DEFAULT_SECURE_PIN = '@burgos2027@';
 
-function normalizeImgurInput(raw) {
+const ROLES_CUADRILLA = [
+  'Caporal',
+  'Guiador',
+  'Pampa',
+  'Corochano',
+  'Turco',
+  'Dama',
+  'Abanderado',
+  'Cargadora',
+];
+
+function normalizeImgurUrl(raw) {
   const trimmed = (raw || '').trim();
   if (!trimmed || trimmed.startsWith('data:') || trimmed.startsWith('/')) return trimmed;
   let url = trimmed.replace(/^http:\/\//i, 'https://');
-  const single = url.match(/^https:\/\/(?:www\.|m\.)?imgur\.com\/([a-zA-Z0-9]+)(?:\/?|\?.*)?$/i);
+  const single = url.match(
+    /^https:\/\/(?:www\.|m\.)?imgur\.com\/([a-zA-Z0-9]{5,12})(?:\/?|\?.*)?$/i
+  );
   if (single && single[1]) {
     url = 'https://i.imgur.com/' + single[1] + '.png';
   }
@@ -80,6 +96,62 @@ function compressImageFile(file, maxWidth = 1360, quality = 0.78, keepAlpha = fa
   });
 }
 
+// Miniatura inteligente con estado real de carga (nunca se queda oculta al cambiar de URL)
+function PreviewImg({ src, alt, className, onStatus }) {
+  const [state, setState] = useState('loading');
+
+  useEffect(() => {
+    if (!src) {
+      setState('empty');
+      onStatus?.('empty');
+    } else {
+      setState('loading');
+    }
+  }, [src]);
+
+  if (!src) {
+    return (
+      <div
+        className={
+          className +
+          ' flex items-center justify-center text-[10px] text-purple-300/60 bg-[#160424]'
+        }
+      >
+        Sin foto
+      </div>
+    );
+  }
+
+  return (
+    <div className={className + ' relative overflow-hidden bg-[#160424]'}>
+      <img
+        key={src}
+        src={src}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        onLoad={() => {
+          setState('ok');
+          onStatus?.('ok');
+        }}
+        onError={() => {
+          setState('error');
+          onStatus?.('error');
+        }}
+        className={
+          'w-full h-full ' +
+          (alt === 'Escudo' ? 'object-contain ' : 'object-cover ') +
+          (state === 'error' ? 'opacity-15' : 'opacity-100')
+        }
+      />
+      {state === 'error' && (
+        <div className="absolute inset-0 flex items-center justify-center bg-rose-950/80 text-[10px] font-bold text-rose-200 text-center px-1">
+          No carga
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AdminPanelView({ data, cloudStatus, onSave }) {
   const [pinInput, setPinInput] = useState('');
   const [showLoginPass, setShowLoginPass] = useState(false);
@@ -96,6 +168,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
   const [lastVerifiedInfo, setLastVerifiedInfo] = useState(null);
   const [conflictAlert, setConflictAlert] = useState(null);
   const [statusMsg, setStatusMsg] = useState({ type: 'ok', text: '' });
+  const [imgStatus, setImgStatus] = useState({});
 
   const [nuevoDanzante, setNuevoDanzante] = useState({
     nombre: '',
@@ -114,7 +187,11 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
   const [diaProgramaIdx, setDiaProgramaIdx] = useState(0);
   const [nuevaAct, setNuevaAct] = useState({ hora: '', titulo: '', lugar: '' });
 
-  // Avisar si alguien intenta cerrar el navegador con cambios sin guardar en Firebase
+  // Estados para el Carrusel de Fotos (Galería 20+)
+  const [nuevaFotoUrl, setNuevaFotoUrl] = useState('');
+  const [nuevaFotoTitulo, setNuevaFotoTitulo] = useState('');
+  const [bulkUrlsText, setBulkUrlsText] = useState('');
+
   useEffect(() => {
     if (!auth || !hasUnsavedChanges) return;
     const onBeforeUnload = (e) => {
@@ -125,7 +202,6 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [auth, hasUnsavedChanges]);
 
-  // Detectar si otra computadora guardó una revisión nueva mientras este panel está abierto
   const liveRevision = Number(data.dataRevision) || 0;
   const hayNuevaVersionExterna = auth && serverSynced && liveRevision > loadedRevision;
 
@@ -142,7 +218,6 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
     setConflictAlert(null);
   };
 
-  // Al iniciar sesión, lee directamente el SERVIDOR de Firebase (candado anti-sobrescritura)
   const handleLogin = async (e) => {
     e.preventDefault();
     setCheckingLogin(true);
@@ -207,7 +282,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
   const handleGuardar = async (forceOverwrite = false) => {
     if (!serverSynced) {
       notify(
-        'Pulsa "Sincronizar desde Nube" antes de guardar para proteger los datos actuales.',
+        'Pulsa "Sincronizar Nube" antes de guardar para proteger los datos actuales.',
         'error',
         6500
       );
@@ -242,6 +317,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
       savedAt: res.savedAt,
       danzantes: res.danzantesCount,
       mayordomia: res.mayordomiaCount,
+      galeria: res.galeriaCount,
     });
     notify(
       '✔ VERIFICADO EN SERVIDOR FIREBASE (Rev. #' +
@@ -250,7 +326,9 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
         res.savedAt +
         ' • ' +
         res.danzantesCount +
-        ' danzantes guardados).',
+        ' integrantes • ' +
+        (res.galeriaCount || 0) +
+        ' fotos en carrusel).',
       'ok',
       6500
     );
@@ -262,8 +340,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download =
-        'respaldo-' + (form.id || PORTAL_ID) + '-rev' + loadedRevision + '.json';
+      a.download = 'respaldo-' + (form.id || PORTAL_ID) + '-rev' + loadedRevision + '.json';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -343,8 +420,8 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
     }));
     setNuevoDanzante({
       nombre: '',
-      rol: 'Pampa',
-      cuadrilla: 'Fila A (Derecha)',
+      rol: nuevoDanzante.rol,
+      cuadrilla: nuevoDanzante.rol === 'Cargadora' ? 'Cargadoras del Niño' : 'Fila A (Derecha)',
       estado: 'Confirmado',
     });
   };
@@ -399,6 +476,73 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
       dias[diaProgramaIdx] = target;
       return { ...prev, programaDias: dias };
     });
+  };
+
+  // === FUNCIONES DE GALERÍA (CARRUSEL 20+ FOTOS) ===
+  const agregarFotoGaleria = () => {
+    const clean = normalizeImgurUrl(nuevaFotoUrl);
+    if (!clean) return;
+    updateForm((prev) => ({
+      ...prev,
+      galeria: [
+        ...(prev.galeria || []),
+        { id: Date.now(), url: clean, titulo: nuevaFotoTitulo.trim() },
+      ],
+    }));
+    setNuevaFotoUrl('');
+    setNuevaFotoTitulo('');
+  };
+
+  const agregarFotosMasivas = () => {
+    const lines = bulkUrlsText
+      .split(/[\r\n]+/)
+      .map((ln) => normalizeImgurUrl(ln))
+      .filter((u) => u && (u.startsWith('http://') || u.startsWith('https://')));
+
+    if (lines.length === 0) {
+      notify('Pega al menos un enlace válido (uno por línea).', 'error', 3500);
+      return;
+    }
+
+    const baseTime = Date.now();
+    const nuevas = lines.map((url, idx) => ({
+      id: baseTime + idx,
+      url,
+      titulo: '',
+    }));
+
+    updateForm((prev) => ({
+      ...prev,
+      galeria: [...(prev.galeria || []), ...nuevas],
+    }));
+    setBulkUrlsText('');
+    notify('✔ Se agregaron ' + nuevas.length + ' fotos al carrusel. Pulsa "Guardar en Nube".');
+  };
+
+  const actualizarFotoGaleria = (id, key, val) => {
+    updateForm((prev) => ({
+      ...prev,
+      galeria: (prev.galeria || []).map((f) => (f.id === id ? { ...f, [key]: val } : f)),
+    }));
+  };
+
+  const moverFotoGaleria = (index, dir) => {
+    updateForm((prev) => {
+      const list = [...(prev.galeria || [])];
+      const nextIdx = index + dir;
+      if (nextIdx < 0 || nextIdx >= list.length) return prev;
+      const tmp = list[index];
+      list[index] = list[nextIdx];
+      list[nextIdx] = tmp;
+      return { ...prev, galeria: list };
+    });
+  };
+
+  const eliminarFotoGaleria = (id) => {
+    updateForm((prev) => ({
+      ...prev,
+      galeria: (prev.galeria || []).filter((f) => f.id !== id),
+    }));
   };
 
   const badgeStyle =
@@ -502,14 +646,12 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
           </h2>
         </div>
 
-        {/* Botonera superior SIN botón Restaurar */}
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={handleSincronizarDesdeServidor}
             disabled={saving}
             className="px-3.5 py-2.5 rounded-xl border border-teal-400/45 text-teal-200 text-xs uppercase flex items-center gap-1.5 hover:bg-teal-500/15 disabled:opacity-50"
-            title="Descargar últimos datos directamente del servidor Firebase"
           >
             <RefreshCw className={'w-3.5 h-3.5 ' + (saving ? 'animate-spin' : '')} />
             Sincronizar Nube
@@ -519,7 +661,6 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
             type="button"
             onClick={exportarRespaldoJson}
             className="px-3.5 py-2.5 rounded-xl border border-purple-400/40 text-purple-100 text-xs uppercase flex items-center gap-1.5 hover:border-yellow-400/60 hover:text-yellow-200"
-            title="Descargar copia de seguridad JSON a tu computadora"
           >
             <Download className="w-3.5 h-3.5" />
             Copia PC
@@ -541,7 +682,6 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
         </div>
       </div>
 
-      {/* Aviso de cambios pendientes sin guardar */}
       {hasUnsavedChanges && !conflictAlert && (
         <div className="p-3.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-100 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3">
           <span className="flex items-center gap-2 font-medium">
@@ -559,7 +699,6 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
         </div>
       )}
 
-      {/* Aviso del candado anti-sobrescritura si otra PC guardó primero */}
       {(hayNuevaVersionExterna || conflictAlert) && (
         <div className="p-4 rounded-xl bg-rose-500/20 border border-rose-400/60 text-rose-100 text-xs sm:text-sm space-y-2.5">
           <p className="font-bold flex items-center gap-2 text-rose-200">
@@ -599,14 +738,13 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
         </div>
       )}
 
-      {/* Sello de verificación real del servidor */}
       {lastVerifiedInfo && !hasUnsavedChanges && (
         <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/45 text-emerald-200 text-xs flex flex-wrap items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
           <span>
             <b>Escritura confirmada en el servidor de Firebase</b> — Rev. #{lastVerifiedInfo.revision}{' '}
-            a las {lastVerifiedInfo.savedAt} ({lastVerifiedInfo.danzantes} danzantes,{' '}
-            {lastVerifiedInfo.mayordomia} mayordomos). Tus datos ya están seguros en la nube.
+            a las {lastVerifiedInfo.savedAt} ({lastVerifiedInfo.danzantes} integrantes,{' '}
+            {lastVerifiedInfo.mayordomia} mayordomos, {lastVerifiedInfo.galeria || 0} fotos en galería).
           </span>
         </div>
       )}
@@ -629,6 +767,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
         {[
           { id: 'fondos', label: 'Capas Web / Celular', icon: Layers },
           { id: 'invitaciones', label: 'Invitaciones (3)', icon: Ticket },
+          { id: 'galeria', label: 'Galería (' + (form.galeria || []).length + ')', icon: Camera },
           { id: 'cuadrilla', label: 'La Cuadrilla (' + form.danzantes.length + ')', icon: Users },
           { id: 'mayordomia', label: 'Mayordomía (' + (form.mayordomia || []).length + ')', icon: Crown },
           { id: 'programa', label: 'Programa 2027', icon: Calendar },
@@ -652,7 +791,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
         })}
       </div>
 
-      {/* TAB 1: CAPAS SEPARADAS WEB Y CELULAR + IDENTIDAD + MÚSICA */}
+      {/* TAB 1: CAPAS WEB / CELULAR + ESCUDO + DATOS + MÚSICA */}
       {tab === 'fondos' && (
         <div className="space-y-6">
           <div className="glass-morado rounded-2xl p-6 space-y-6">
@@ -677,7 +816,6 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
             </div>
 
             <div className="grid lg:grid-cols-2 gap-6">
-              {/* BLOQUE A: VERSIÓN WEB (COMPUTADORA) */}
               <div className="p-5 rounded-2xl bg-purple-950/70 border border-yellow-500/35 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="font-festiva text-base font-bold text-yellow-300 flex items-center gap-2">
@@ -731,11 +869,10 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
                       {field.label}
                     </label>
                     <div className="flex items-center gap-2.5">
-                      <img
+                      <PreviewImg
                         src={form.media[field.key]}
                         alt={field.label}
-                        referrerPolicy="no-referrer"
-                        className="w-14 h-10 rounded-lg object-cover border border-yellow-400/35 bg-[#1a052c] shrink-0"
+                        className="w-14 h-10 rounded-lg border border-yellow-400/35 shrink-0"
                       />
                       <input
                         type="text"
@@ -750,10 +887,16 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
                             media: { ...form.media, [field.key]: e.target.value },
                           })
                         }
+                        onBlur={(e) =>
+                          updateForm({
+                            ...form,
+                            media: { ...form.media, [field.key]: normalizeImgurUrl(e.target.value) },
+                          })
+                        }
                         placeholder="https://i.imgur.com/..."
                         className="flex-1 px-2.5 py-1.5 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
                       />
-                      <label className="p-2 rounded-lg bg-teal-500/20 border border-teal-400/45 text-teal-200 cursor-pointer hover:bg-teal-500/30 shrink-0" title="Subir desde PC">
+                      <label className="p-2 rounded-lg bg-teal-500/20 border border-teal-400/45 text-teal-200 cursor-pointer hover:bg-teal-500/30 shrink-0">
                         <Upload className="w-3.5 h-3.5" />
                         <input
                           type="file"
@@ -767,7 +910,6 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
                 ))}
               </div>
 
-              {/* BLOQUE B: VERSIÓN CELULAR (MÓVIL) */}
               <div className="p-5 rounded-2xl bg-purple-950/70 border border-teal-400/35 space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <h4 className="font-festiva text-base font-bold text-teal-300 flex items-center gap-2">
@@ -823,11 +965,10 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
                       {field.label}
                     </label>
                     <div className="flex items-center gap-2.5">
-                      <img
+                      <PreviewImg
                         src={form.media[field.key]}
                         alt={field.label}
-                        referrerPolicy="no-referrer"
-                        className="w-10 h-14 rounded-lg object-cover border border-teal-400/35 bg-[#1a052c] shrink-0"
+                        className="w-10 h-14 rounded-lg border border-teal-400/35 shrink-0"
                       />
                       <input
                         type="text"
@@ -842,10 +983,16 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
                             media: { ...form.media, [field.key]: e.target.value },
                           })
                         }
+                        onBlur={(e) =>
+                          updateForm({
+                            ...form,
+                            media: { ...form.media, [field.key]: normalizeImgurUrl(e.target.value) },
+                          })
+                        }
                         placeholder="https://i.imgur.com/..."
                         className="flex-1 px-2.5 py-1.5 rounded-lg bg-purple-950 border border-teal-400/35 text-xs text-white"
                       />
-                      <label className="p-2 rounded-lg bg-teal-500/20 border border-teal-400/45 text-teal-200 cursor-pointer hover:bg-teal-500/30 shrink-0" title="Subir desde PC">
+                      <label className="p-2 rounded-lg bg-teal-500/20 border border-teal-400/45 text-teal-200 cursor-pointer hover:bg-teal-500/30 shrink-0">
                         <Upload className="w-3.5 h-3.5" />
                         <input
                           type="file"
@@ -860,7 +1007,6 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
               </div>
             </div>
 
-            {/* Controles globales de intensidad y efectos */}
             <div className="grid md:grid-cols-3 gap-4 pt-2 border-t border-yellow-500/20">
               <div className="p-3.5 rounded-xl bg-purple-950/75 border border-yellow-500/25 space-y-2.5">
                 <label className="flex items-center justify-between text-xs text-purple-100 cursor-pointer">
@@ -962,33 +1108,39 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
           </div>
 
           <div className="grid lg:grid-cols-2 gap-6">
-            {/* Escudo y paleta */}
+            {/* Escudo y Colores */}
             <div className="glass-morado rounded-2xl p-6 space-y-4">
               <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
                 <ImageIcon className="w-5 h-5" />
                 Escudo y Colores
               </h3>
 
-              <div className="p-3.5 rounded-xl bg-purple-950/75 border border-yellow-500/25 space-y-2">
-                <label className="text-xs font-semibold text-yellow-200 block">
-                  Escudo / Logo de la Cuadrilla
-                </label>
+              <div className="p-3.5 rounded-xl bg-purple-950/75 border border-yellow-500/25 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-semibold text-yellow-200">
+                    Escudo / Logo de la Cuadrilla
+                  </label>
+                  {imgStatus.logoUrl === 'ok' && (
+                    <span className="text-[10px] font-bold text-emerald-300">✔ Cargado</span>
+                  )}
+                  {imgStatus.logoUrl === 'error' && (
+                    <span className="text-[10px] font-bold text-rose-300">✖ No carga (pega Imgur o sube desde PC)</span>
+                  )}
+                </div>
+
                 <div className="flex items-center gap-3">
-                  <img
+                  <PreviewImg
                     src={form.media.logoUrl}
                     alt="Escudo"
-                    referrerPolicy="no-referrer"
-                    onError={(e) => {
-                      e.currentTarget.style.opacity = '0.2';
-                    }}
-                    className="w-14 h-14 rounded-lg object-contain border border-yellow-400/40 bg-purple-900 shrink-0"
+                    onStatus={(s) => setImgStatus((p) => ({ ...p, logoUrl: s }))}
+                    className="w-16 h-16 rounded-xl border border-yellow-400/45 shrink-0"
                   />
                   <div className="flex-1 space-y-2">
                     <input
                       type="text"
                       value={
                         (form.media.logoUrl || '').startsWith('data:image/')
-                          ? '[Escudo subido y optimizado en Firebase]'
+                          ? '[Escudo subido y guardado en Firebase]'
                           : form.media.logoUrl || ''
                       }
                       onChange={(e) =>
@@ -997,12 +1149,18 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
                           media: { ...form.media, logoUrl: e.target.value },
                         })
                       }
-                      placeholder="Pega una URL o sube desde tu PC"
+                      onBlur={(e) =>
+                        updateForm({
+                          ...form,
+                          media: { ...form.media, logoUrl: normalizeImgurUrl(e.target.value) },
+                        })
+                      }
+                      placeholder="https://i.imgur.com/tu-logo.png"
                       className="w-full px-3 py-1.5 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
                     />
                     <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-500/20 border border-teal-400/45 text-teal-200 text-[11px] font-semibold cursor-pointer hover:bg-teal-500/30">
                       <Upload className="w-3.5 h-3.5" />
-                      Subir escudo desde PC
+                      Subir escudo desde PC (recomendado)
                       <input
                         type="file"
                         accept="image/*"
@@ -1053,7 +1211,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
               </div>
             </div>
 
-            {/* Datos institucionales + Clave protegida + Creador */}
+            {/* Datos institucionales */}
             <div className="glass-morado rounded-2xl p-6 space-y-3.5">
               <h3 className="font-festiva text-lg font-bold text-yellow-300">
                 Datos Institucionales y Seguridad
@@ -1196,7 +1354,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
             </div>
           </div>
 
-          {/* Música de Adoración y Pantalla de Precarga */}
+          {/* Música de Adoración */}
           <div className="glass-morado rounded-2xl p-6 space-y-4">
             <div>
               <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
@@ -1220,7 +1378,6 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
                       media: { ...form.media, musicaUrl: e.target.value },
                     })
                   }
-                  placeholder="/audio/adoracion.mp3"
                   className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-xs text-white"
                 />
               </div>
@@ -1323,7 +1480,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
               3 Modelos de Tarjeta de Invitación (Estado WhatsApp 1080 × 1920)
             </h3>
             <p className="text-xs text-purple-200/80 mt-0.5">
-              Pega el enlace directo de Imgur (<code>https://i.imgur.com/....png</code> o <code>.jpg</code>) o sube cada diseño desde tu PC, y luego pulsa <b>Guardar en Nube</b>.
+              Pega el enlace directo de Imgur (<code>https://i.imgur.com/....jpg</code> o <code>.png</code>) o sube cada diseño desde tu PC, y pulsa <b>Guardar en Nube</b>.
             </p>
           </div>
 
@@ -1344,20 +1501,22 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
                     <span className="text-xs font-bold uppercase tracking-wider text-teal-300">
                       Tarjeta #{slot.num}
                     </span>
-                    <span className="text-[10px] font-mono text-yellow-200/80">9:16 (1080×1920)</span>
+                    {imgStatus[slot.urlKey] === 'ok' ? (
+                      <span className="text-[10px] font-bold text-emerald-300">✔ Cargada</span>
+                    ) : imgStatus[slot.urlKey] === 'error' ? (
+                      <span className="text-[10px] font-bold text-rose-300">✖ Error URL</span>
+                    ) : (
+                      <span className="text-[10px] font-mono text-yellow-200/80">9:16</span>
+                    )}
                   </div>
 
                   <div className="flex justify-center">
-                    <div className="w-36 aspect-[9/16] rounded-xl overflow-hidden border-2 border-yellow-400/45 bg-[#160424] shadow-lg">
-                      {currentUrl && (
-                        <img
-                          src={currentUrl}
-                          alt={slot.defName}
-                          referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover"
-                        />
-                      )}
-                    </div>
+                    <PreviewImg
+                      src={currentUrl}
+                      alt={slot.defName}
+                      onStatus={(s) => setImgStatus((p) => ({ ...p, [slot.urlKey]: s }))}
+                      className="w-36 aspect-[9/16] rounded-xl border-2 border-yellow-400/45 shadow-lg"
+                    />
                   </div>
 
                   <div>
@@ -1391,7 +1550,13 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
                       onChange={(e) =>
                         updateForm({
                           ...form,
-                          media: { ...form.media, [slot.urlKey]: normalizeImgurInput(e.target.value) },
+                          media: { ...form.media, [slot.urlKey]: e.target.value },
+                        })
+                      }
+                      onBlur={(e) =>
+                        updateForm({
+                          ...form,
+                          media: { ...form.media, [slot.urlKey]: normalizeImgurUrl(e.target.value) },
                         })
                       }
                       placeholder="https://i.imgur.com/ejemplo.jpg"
@@ -1399,7 +1564,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
                     />
                     {isAlbum && (
                       <p className="text-[11px] text-rose-300 mt-1 leading-tight">
-                        Ese es un enlace de álbum (<code>/a/</code>). Haz clic derecho en la foto en Imgur → "Copiar dirección de imagen" (<code>i.imgur.com/...</code>).
+                        Ese es un enlace de álbum (<code>/a/</code>). En Imgur haz clic derecho en la foto → "Copiar dirección de imagen" (<code>i.imgur.com/...</code>).
                       </p>
                     )}
                   </div>
@@ -1419,7 +1584,6 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
             })}
           </div>
 
-          {/* Configuración de las Tarjetas de Invitación (restaurada y sincronizada) */}
           <div className="grid md:grid-cols-3 gap-4 pt-3 border-t border-yellow-500/20">
             <div>
               <label className="text-xs font-semibold text-yellow-200 block mb-1.5">
@@ -1442,7 +1606,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
             <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-purple-950/75 border border-yellow-500/25 text-xs text-purple-100 cursor-pointer">
               <span>
                 <b className="text-yellow-200 block">Mostrar escudo automático</b>
-                Déjalo desactivado si tus 3 artes ya traen escudo arriba.
+                Desactívalo si tus 3 diseños ya traen el escudo dibujado.
               </span>
               <input
                 type="checkbox"
@@ -1460,7 +1624,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
             <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-purple-950/75 border border-yellow-500/25 text-xs text-purple-100 cursor-pointer">
               <span>
                 <b className="text-yellow-200 block">Cajas oscuras tras el texto</b>
-                Déjalo desactivado si tus 3 artes ya traen cinta y fondo oscuro.
+                Desactívalo si tus 3 diseños ya traen cinta y fondo oscuro.
               </span>
               <input
                 type="checkbox"
@@ -1478,28 +1642,178 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
         </div>
       )}
 
-      {/* TAB 3: GESTIÓN DE DANZANTES */}
+      {/* TAB 3: GALERÍA / CARRUSEL DE FOTOS (20+ FOTOS) */}
+      {tab === 'galeria' && (
+        <div className="glass-morado rounded-2xl p-6 space-y-6">
+          <div>
+            <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
+              <Camera className="w-5 h-5 text-teal-300" />
+              Carrusel de Fotos en Inicio ({(form.galeria || []).length} fotos)
+            </h3>
+            <p className="text-xs text-purple-200/80 mt-0.5">
+              Para 20 o más fotos usa enlaces directos de Imgur (<code>https://i.imgur.com/...</code>) para mantener la página rapidísima en celulares y computadora.
+            </p>
+          </div>
+
+          <div className="grid lg:grid-cols-2 gap-5">
+            {/* Pegado masivo de 20+ enlaces de una sola vez */}
+            <div className="p-4 rounded-2xl bg-purple-950/75 border border-teal-400/35 space-y-3">
+              <label className="text-xs font-bold uppercase tracking-wider text-teal-300 block">
+                Carga rápida masiva (pega 20+ enlaces, uno por línea)
+              </label>
+              <textarea
+                rows={5}
+                value={bulkUrlsText}
+                onChange={(e) => setBulkUrlsText(e.target.value)}
+                placeholder={'https://i.imgur.com/foto1.jpg\nhttps://i.imgur.com/foto2.jpg\nhttps://i.imgur.com/foto3.jpg'}
+                className="w-full px-3 py-2 rounded-xl bg-purple-950 border border-teal-400/30 text-xs text-white font-mono"
+              />
+              <button
+                type="button"
+                onClick={agregarFotosMasivas}
+                className="btn-dorado w-full py-2.5 rounded-xl text-xs uppercase flex items-center justify-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                Agregar todos los enlaces al carrusel
+              </button>
+            </div>
+
+            {/* Agregar 1 foto con título */}
+            <div className="p-4 rounded-2xl bg-purple-950/75 border border-yellow-500/30 space-y-3">
+              <label className="text-xs font-bold uppercase tracking-wider text-yellow-300 block">
+                Agregar una foto con descripción
+              </label>
+              <input
+                type="text"
+                value={nuevaFotoUrl}
+                onChange={(e) => setNuevaFotoUrl(e.target.value)}
+                placeholder="https://i.imgur.com/ejemplo.jpg"
+                className="w-full px-3 py-2 rounded-xl bg-purple-950 border border-yellow-500/30 text-xs text-white"
+              />
+              <input
+                type="text"
+                value={nuevaFotoTitulo}
+                onChange={(e) => setNuevaFotoTitulo(e.target.value)}
+                placeholder="Título o pie de foto (opcional)"
+                className="w-full px-3 py-2 rounded-xl bg-purple-950 border border-yellow-500/30 text-xs text-white"
+              />
+              <button
+                type="button"
+                onClick={agregarFotoGaleria}
+                className="w-full py-2.5 rounded-xl bg-teal-500/20 border border-teal-400/45 text-teal-200 hover:bg-teal-500/30 text-xs font-bold uppercase flex items-center justify-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                Sumar esta foto
+              </button>
+            </div>
+          </div>
+
+          {/* Lista ordenada de fotos del carrusel */}
+          <div className="space-y-2.5 max-h-[480px] overflow-y-auto pr-1">
+            {(form.galeria || []).map((f, index) => (
+              <div
+                key={f.id || index}
+                className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl bg-purple-950/75 border border-purple-500/25"
+              >
+                <span className="text-[11px] font-mono text-yellow-300 w-6 text-center shrink-0">
+                  #{index + 1}
+                </span>
+                <PreviewImg
+                  src={f.url}
+                  alt={f.titulo || 'Foto'}
+                  className="w-20 h-14 rounded-lg border border-yellow-400/35 shrink-0"
+                />
+                <div className="flex-1 grid sm:grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={f.url}
+                    onChange={(e) => actualizarFotoGaleria(f.id, 'url', e.target.value)}
+                    onBlur={(e) =>
+                      actualizarFotoGaleria(f.id, 'url', normalizeImgurUrl(e.target.value))
+                    }
+                    className="px-2.5 py-1.5 rounded-lg bg-purple-900/60 border border-yellow-500/20 text-xs text-white"
+                  />
+                  <input
+                    type="text"
+                    value={f.titulo || ''}
+                    onChange={(e) => actualizarFotoGaleria(f.id, 'titulo', e.target.value)}
+                    placeholder="Pie de foto (opcional)"
+                    className="px-2.5 py-1.5 rounded-lg bg-purple-900/60 border border-yellow-500/20 text-xs text-purple-100"
+                  />
+                </div>
+                <div className="flex items-center gap-1 shrink-0 justify-end">
+                  <button
+                    type="button"
+                    onClick={() => moverFotoGaleria(index, -1)}
+                    disabled={index === 0}
+                    className="p-1.5 text-yellow-200 hover:bg-purple-800 rounded-lg disabled:opacity-30"
+                    title="Subir"
+                  >
+                    <ChevronUp className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => moverFotoGaleria(index, 1)}
+                    disabled={index === (form.galeria || []).length - 1}
+                    className="p-1.5 text-yellow-200 hover:bg-purple-800 rounded-lg disabled:opacity-30"
+                    title="Bajar"
+                  >
+                    <ChevronDown className="w-4 h-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => eliminarFotoGaleria(f.id)}
+                    className="p-1.5 text-rose-300 hover:bg-rose-500/20 rounded-lg"
+                    title="Eliminar foto"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            {(form.galeria || []).length === 0 && (
+              <div className="p-8 rounded-xl border border-dashed border-yellow-500/30 text-center text-xs text-purple-200/75">
+                Aún no hay fotos en el carrusel. Pega tus 20+ enlaces de Imgur arriba y presiona <b>"Agregar todos los enlaces al carrusel"</b>.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: GESTIÓN DE LA CUADRILLA (INCLUYE CARGADORAS) */}
       {tab === 'cuadrilla' && (
         <div className="glass-morado rounded-2xl p-6 space-y-5">
           <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
             <Users className="w-5 h-5" />
-            Integrantes de La Cuadrilla ({form.danzantes.length})
+            Integrantes de La Cuadrilla y Cargadoras ({form.danzantes.length})
           </h3>
 
           <div className="grid sm:grid-cols-12 gap-3">
             <input
               type="text"
-              placeholder="Nombre completo del danzante"
+              placeholder="Nombre completo del integrante o cargadora"
               value={nuevoDanzante.nombre}
               onChange={(e) => setNuevoDanzante({ ...nuevoDanzante, nombre: e.target.value })}
               className="sm:col-span-5 px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
             />
             <select
               value={nuevoDanzante.rol}
-              onChange={(e) => setNuevoDanzante({ ...nuevoDanzante, rol: e.target.value })}
+              onChange={(e) =>
+                setNuevoDanzante({
+                  ...nuevoDanzante,
+                  rol: e.target.value,
+                  cuadrilla:
+                    e.target.value === 'Cargadora'
+                      ? 'Cargadoras del Niño'
+                      : nuevoDanzante.cuadrilla === 'Cargadoras del Niño'
+                      ? 'Fila A (Derecha)'
+                      : nuevoDanzante.cuadrilla,
+                })
+              }
               className="sm:col-span-2 px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
             >
-              {['Caporal', 'Guiador', 'Pampa', 'Corochano', 'Turco', 'Dama', 'Abanderado'].map((r) => (
+              {ROLES_CUADRILLA.map((r) => (
                 <option key={r} value={r}>
                   {r}
                 </option>
@@ -1539,7 +1853,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
                   onChange={(e) => actualizarDanzante(d.id, 'rol', e.target.value)}
                   className="sm:col-span-3 px-2.5 py-1.5 rounded-lg bg-purple-900/60 border border-yellow-500/20 text-xs text-teal-200"
                 >
-                  {['Caporal', 'Guiador', 'Pampa', 'Corochano', 'Turco', 'Dama', 'Abanderado'].map((r) => (
+                  {ROLES_CUADRILLA.map((r) => (
                     <option key={r} value={r}>
                       {r}
                     </option>
@@ -1565,7 +1879,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
         </div>
       )}
 
-      {/* TAB 4: GESTIÓN DE MAYORDOMÍA */}
+      {/* TAB 5: GESTIÓN DE MAYORDOMÍA */}
       {tab === 'mayordomia' && (
         <div className="glass-morado rounded-2xl p-6 space-y-5">
           <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
@@ -1641,7 +1955,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
         </div>
       )}
 
-      {/* TAB 5: GESTIÓN DE PROGRAMA POR DÍA */}
+      {/* TAB 6: GESTIÓN DE PROGRAMA POR DÍA */}
       {tab === 'programa' && (
         <div className="glass-morado rounded-2xl p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">

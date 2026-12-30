@@ -63,13 +63,15 @@ function mergeWithDefaults(partial = {}) {
     mergedCreador.telefonoVisible = '+51 989 631 010';
   }
 
-  // Migración forzosa de la contraseña antigua "2027" a la nueva clave segura
   const rawPin = partial.adminPin;
   const securePin = !rawPin || rawPin === '2027' ? DEFAULT_SECURE_PIN : rawPin;
 
   return {
     ...DEFAULT_CUADRILLA_CONFIG,
     ...partial,
+    galeria: Array.isArray(partial.galeria)
+      ? partial.galeria
+      : DEFAULT_CUADRILLA_CONFIG.galeria || [],
     adminPin: securePin,
     dataRevision: Number(partial.dataRevision) || 0,
     creador: mergedCreador,
@@ -122,13 +124,9 @@ async function resolveCloudAssets(mergedData, preferServer = false) {
   return { ...mergedData, media };
 }
 
-// Lectura directa desde el SERVIDOR de Firebase (nunca caché vieja) para el Panel de Control
 export async function fetchCuadrillaFromServer() {
   if (!IS_FIREBASE_READY) {
-    return {
-      ok: false,
-      error: 'Firebase no está configurado en este proyecto.',
-    };
+    return { ok: false, error: 'Firebase no está configurado en este proyecto.' };
   }
 
   try {
@@ -137,12 +135,7 @@ export async function fetchCuadrillaFromServer() {
 
     if (!snap.exists()) {
       const initial = mergeWithDefaults({ dataRevision: 1 });
-      return {
-        ok: true,
-        existsOnServer: false,
-        revision: 0,
-        data: initial,
-      };
+      return { ok: true, existsOnServer: false, revision: 0, data: initial };
     }
 
     const merged = mergeWithDefaults(snap.data());
@@ -160,8 +153,7 @@ export async function fetchCuadrillaFromServer() {
     if (err.code === 'permission-denied') {
       return {
         ok: false,
-        error:
-          'Permiso denegado en Firestore. Revisa en Firebase Console que las Reglas no hayan vencido.',
+        error: 'Permiso denegado en Firestore. Revisa en Firebase Console que las Reglas no hayan vencido.',
       };
     }
     return {
@@ -191,7 +183,6 @@ export function subscribeCuadrillaCloud(onData, onStatus) {
       try {
         const isFromCache = Boolean(snap.metadata?.fromCache);
 
-        // PROTECCIÓN CRÍTICA: si viene de caché y no existe, JAMÁS sobrescribir con defaults
         if (!snap.exists()) {
           if (isFromCache) {
             onStatus?.({
@@ -237,8 +228,7 @@ export function subscribeCuadrillaCloud(onData, onStatus) {
         } else {
           onStatus?.({
             state: 'conectado',
-            message:
-              'Sincronizado con Firebase (Rev. #' + (resolved.dataRevision || 1) + ')',
+            message: 'Sincronizado con Firebase (Rev. #' + (resolved.dataRevision || 1) + ')',
           });
         }
       } catch (err) {
@@ -262,21 +252,16 @@ export function subscribeCuadrillaCloud(onData, onStatus) {
   );
 }
 
-// Guardado BLINDADO: revisa versión en servidor, guarda y verifica con relectura real del servidor
 export async function saveCuadrillaDataCloud(data, options = {}) {
   const { expectedRevision = null, forceOverwrite = false } = options;
 
   if (!IS_FIREBASE_READY) {
-    return {
-      ok: false,
-      error: 'Firebase no está configurado. No se guardó en la nube.',
-    };
+    return { ok: false, error: 'Firebase no está configurado. No se guardó en la nube.' };
   }
 
   try {
     const portalRef = doc(db, 'portales', PORTAL_ID);
 
-    // 1. CANDADO ANTI-SOBRESCRITURA: consultar versión actual directo al servidor antes de escribir
     const currentServerSnap = await getDocFromServer(portalRef);
     const serverRevision = currentServerSnap.exists()
       ? Number(currentServerSnap.data().dataRevision) || 0
@@ -296,11 +281,10 @@ export async function saveCuadrillaDataCloud(data, options = {}) {
           serverRevision +
           ' vs tu copia Rev. #' +
           expectedRevision +
-          '). Pulsa "Sincronizar desde Nube" para cargar lo último y no borrar su trabajo.',
+          '). Pulsa "Sincronizar Nube" para cargar lo último y no borrar su trabajo.',
       };
     }
 
-    // 2. Guardar imágenes base64 en documentos propios
     const cleanMedia = { ...(data.media || {}) };
     const assetWrites = [];
 
@@ -331,7 +315,6 @@ export async function saveCuadrillaDataCloud(data, options = {}) {
       await Promise.all(assetWrites);
     }
 
-    // 3. Escribir documento principal con nuevo número de revisión
     const nextRevision = serverRevision + 1;
     const savedAtIso = new Date().toISOString();
     const safePin =
@@ -339,6 +322,7 @@ export async function saveCuadrillaDataCloud(data, options = {}) {
 
     const payload = {
       ...data,
+      galeria: Array.isArray(data.galeria) ? data.galeria : [],
       adminPin: safePin,
       media: cleanMedia,
       dataRevision: nextRevision,
@@ -348,7 +332,6 @@ export async function saveCuadrillaDataCloud(data, options = {}) {
 
     await setDoc(portalRef, payload, { merge: true });
 
-    // 4. VERIFICACIÓN REAL CONTRA EL SERVIDOR (garantiza que quedó grabado en la base de datos)
     const verifySnap = await getDocFromServer(portalRef);
     const verifiedRev = verifySnap.exists()
       ? Number(verifySnap.data().dataRevision) || 0
@@ -378,6 +361,7 @@ export async function saveCuadrillaDataCloud(data, options = {}) {
       savedAt: new Date().toLocaleTimeString('es-PE', { hour12: false }),
       danzantesCount: (data.danzantes || []).length,
       mayordomiaCount: (data.mayordomia || []).length,
+      galeriaCount: (data.galeria || []).length,
     };
   } catch (err) {
     console.error('Error guardando en Firebase:', err);

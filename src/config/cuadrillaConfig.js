@@ -452,6 +452,8 @@ export const DEFAULT_CUADRILLA_CONFIG = {
     },
   ],
 
+  galeria: [],
+
   catalogo: [
     { id: 1, nombre: 'Polo Oficial de Ensayo 2027', precio: 'S/ 45.00', categoria: 'Indumentaria', descripcion: 'Algodón pima morado imperial con estampado dorado del escudo Señor de Burgos.' },
     { id: 2, nombre: 'Gorra Bordada Señor de Burgos', precio: 'S/ 35.00', categoria: 'Accesorios', descripcion: 'Bordado 3D en hilo dorado y detalles turquesa.' },
