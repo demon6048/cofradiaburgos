@@ -1,85 +1,141 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles, Volume2, VolumeX, Bell, ChevronRight } from 'lucide-react';
+import { Sparkles, Volume2, VolumeX, ChevronRight } from 'lucide-react';
 
-// 8 estrellas definidas contenidas únicamente dentro del medallón central del escudo
-const ESTRELLAS_CENTRO = [
-  { left: '12%', size: 11, tipo: 4, dur: '4.8s', delay: '0s', sway: '8px', op: 0.9, color: '#fffbeb' },
-  { left: '24%', size: 9, tipo: 5, dur: '5.6s', delay: '1.7s', sway: '-6px', op: 0.85, color: '#fde047' },
-  { left: '36%', size: 8, tipo: 4, dur: '5.1s', delay: '3.2s', sway: '6px', op: 0.78, color: '#fef3c7' },
-  { left: '49%', size: 10, tipo: 5, dur: '5.9s', delay: '0.9s', sway: '-7px', op: 0.88, color: '#ffffff' },
-  { left: '62%', size: 8, tipo: 4, dur: '4.9s', delay: '2.5s', sway: '7px', op: 0.82, color: '#facc15' },
-  { left: '74%', size: 11, tipo: 5, dur: '5.4s', delay: '0.4s', sway: '-8px', op: 0.9, color: '#fffbeb' },
-  { left: '85%', size: 9, tipo: 4, dur: '5.2s', delay: '2.1s', sway: '6px', op: 0.85, color: '#fde68a' },
-  { left: '19%', size: 7, tipo: 4, dur: '6.1s', delay: '3.9s', sway: '-5px', op: 0.72, color: '#ffffff' },
+// 10 motas sutiles de luz dorada ascendiendo por todo el escenario (ultralivianas)
+const MOTAS_ORO = [
+  { left: '8%', size: 6, dur: '11s', delay: '0s', drift: '18px', op: 0.65 },
+  { left: '17%', size: 4, dur: '13s', delay: '3.2s', drift: '-14px', op: 0.55 },
+  { left: '27%', size: 7, dur: '10.5s', delay: '1.5s', drift: '22px', op: 0.6 },
+  { left: '38%', size: 4, dur: '14s', delay: '5.1s', drift: '-16px', op: 0.45 },
+  { left: '49%', size: 5, dur: '12.5s', delay: '2.4s', drift: '12px', op: 0.48 },
+  { left: '61%', size: 4, dur: '13.5s', delay: '6.3s', drift: '-18px', op: 0.45 },
+  { left: '72%', size: 7, dur: '11.2s', delay: '0.8s', drift: '16px', op: 0.62 },
+  { left: '82%', size: 5, dur: '12.8s', delay: '4.0s', drift: '-20px', op: 0.58 },
+  { left: '91%', size: 6, dur: '10.8s', delay: '2.0s', drift: '14px', op: 0.68 },
+  { left: '13%', size: 5, dur: '14.5s', delay: '7.4s', drift: '15px', op: 0.5 },
 ];
 
-function EstrellaSvg({ size, tipo, color }) {
-  if (tipo === 5) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path
-          d="M12 1.2L14.85 8.55L22.7 9.1L16.65 14.15L18.55 21.8L12 17.6L5.45 21.8L7.35 14.15L1.3 9.1L9.15 8.55L12 1.2Z"
-          fill={color}
-        />
-      </svg>
-    );
-  }
+// Filigrana barroca dorada para las 4 esquinas de la pantalla
+function EsquinaBarrocaSvg({ className }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg viewBox="0 0 120 120" fill="none" className={className} aria-hidden="true">
       <path
-        d="M12 0.5L14.1 9.9L23.5 12L14.1 14.1L12 23.5L9.9 14.1L0.5 12L9.9 9.9L12 0.5Z"
-        fill={color}
+        d="M8 112V24C8 15 15 8 24 8H112"
+        stroke="url(#gradEsquina)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
       />
+      <path
+        d="M18 96V30C18 23.5 23.5 18 30 18H96"
+        stroke="url(#gradEsquina)"
+        strokeWidth="1.2"
+        strokeOpacity="0.7"
+      />
+      <path
+        d="M18 58C28 56 36 48 38 38C48 36 56 28 58 18"
+        stroke="url(#gradEsquina)"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M28 28L36 24L32 32L28 40L24 32L16 28L24 24L28 16Z"
+        fill="#f6d365"
+        fillOpacity="0.9"
+      />
+      <circle cx="48" cy="28" r="2.2" fill="#fff3c4" />
+      <circle cx="28" cy="48" r="2.2" fill="#fff3c4" />
+      <defs>
+        <linearGradient id="gradEsquina" x1="8" y1="8" x2="112" y2="112" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#fff3b0" />
+          <stop offset="0.5" stopColor="#e5b94c" />
+          <stop offset="1" stopColor="#b57d19" stopOpacity="0.25" />
+        </linearGradient>
+      </defs>
     </svg>
   );
 }
 
-// Cadena dorada proporcionada con campanilla (encajada junto al escudo en el bloque central)
-function CadenaCampanaSvg({ idSuffix, className }) {
-  const gradId = 'oroCadena_' + idSuffix;
+// Dos anillos solares concéntricos dorados detrás del escudo
+function AureolaSolarSvg({ activo }) {
   return (
-    <svg viewBox="0 0 40 250" fill="none" className={className} aria-hidden="true">
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#fff3b0" />
-          <stop offset="50%" stopColor="#e5b94c" />
-          <stop offset="100%" stopColor="#9a6b14" />
-        </linearGradient>
-      </defs>
-      {Array.from({ length: 7 }).map((_, idx) => {
-        const y = idx * 28 + 4;
-        const isFront = idx % 2 === 0;
-        return isFront ? (
-          <rect
-            key={idx}
-            x="12"
-            y={y}
-            width="16"
-            height="30"
-            rx="8"
-            stroke={'url(#' + gradId + ')'}
-            strokeWidth="3.8"
+    <div
+      className="pointer-events-none absolute -inset-7 sm:-inset-10 md:-inset-12 flex items-center justify-center"
+      aria-hidden="true"
+    >
+      {/* Anillo exterior girando en sentido horario */}
+      <svg
+        viewBox="0 0 360 360"
+        fill="none"
+        className={
+          'w-full h-full aureola-anillo-ext transition-opacity duration-700 ' +
+          (activo ? 'opacity-95' : 'opacity-70')
+        }
+      >
+        <circle
+          cx="180"
+          cy="180"
+          r="168"
+          stroke="url(#oroRingExt)"
+          strokeWidth="1.4"
+          strokeDasharray="6 8"
+        />
+        <circle
+          cx="180"
+          cy="180"
+          r="156"
+          stroke="rgba(243,208,120,0.35)"
+          strokeWidth="1"
+        />
+        {Array.from({ length: 24 }).map((_, i) => {
+          const deg = i * 15;
+          const isMajor = i % 3 === 0;
+          return (
+            <line
+              key={i}
+              x1="180"
+              y1={isMajor ? '6' : '14'}
+              x2="180"
+              y2={isMajor ? '24' : '22'}
+              stroke={isMajor ? '#fde68a' : 'rgba(229,185,76,0.55)'}
+              strokeWidth={isMajor ? '2' : '1.2'}
+              strokeLinecap="round"
+              transform={'rotate(' + deg + ' 180 180)'}
+            />
+          );
+        })}
+        <defs>
+          <linearGradient id="oroRingExt" x1="0" y1="0" x2="360" y2="360" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#fff3b0" />
+            <stop offset="0.5" stopColor="#e5b94c" />
+            <stop offset="1" stopColor="#00bfa5" />
+          </linearGradient>
+        </defs>
+      </svg>
+
+      {/* Anillo interior girando en sentido contrario */}
+      <svg
+        viewBox="0 0 360 360"
+        fill="none"
+        className="absolute inset-4 sm:inset-5 w-[calc(100%-2rem)] h-[calc(100%-2rem)] sm:w-[calc(100%-2.5rem)] sm:h-[calc(100%-2.5rem)] aureola-anillo-int opacity-80"
+      >
+        <circle
+          cx="180"
+          cy="180"
+          r="142"
+          stroke="rgba(255,243,196,0.45)"
+          strokeWidth="1.2"
+          strokeDasharray="22 10 4 10"
+        />
+        {Array.from({ length: 8 }).map((_, i) => (
+          <polygon
+            key={i}
+            points="180,28 184,36 180,44 176,36"
+            fill="#f6d365"
+            transform={'rotate(' + i * 45 + ' 180 180)'}
           />
-        ) : (
-          <line
-            key={idx}
-            x1="20"
-            y1={y - 2}
-            x2="20"
-            y2={y + 28}
-            stroke={'url(#' + gradId + ')'}
-            strokeWidth="4"
-            strokeLinecap="round"
-          />
-        );
-      })}
-      {/* Campanilla */}
-      <path
-        d="M9 224C9 216 13.5 210 20 210C26.5 210 31 216 31 224L35 234H5L9 224Z"
-        fill={'url(#' + gradId + ')'}
-      />
-      <circle cx="20" cy="238" r="3.5" fill="#fff3b0" />
-    </svg>
+        ))}
+      </svg>
+    </div>
   );
 }
 
@@ -95,7 +151,10 @@ export default function Preloader({ data, onStartWithMusic, onFinish }) {
     data.media?.introFrase2 || 'Con profunda fe, hoy adoramos a nuestro...';
   const frase3 = data.media?.introFrase3 || data.nombreNino || 'Niño Jesús "Rey Burguitos"';
 
-  // Bloquea el scroll del documento mientras dura la precarga (elimina el doble scrollbar)
+  const bgDesktop = data.media?.pageBgDesktopUrl || data.media?.heroBgUrl || '';
+  const bgMobile = data.media?.pageBgMobileUrl || bgDesktop;
+
+  // Bloquea el scroll del documento mientras dura la precarga (evita doble scrollbar)
   useEffect(() => {
     const prevHtmlY = document.documentElement.style.overflowY;
     const prevBodyY = document.body.style.overflowY;
@@ -144,100 +203,159 @@ export default function Preloader({ data, onStartWithMusic, onFinish }) {
 
   const acto = progreso < 34 ? 1 : progreso < 66 ? 2 : 3;
   const abriendo = fase === 'abriendo';
-  const cadenaClass = fase === 'ceremonia' ? 'cadena-centro-activa' : 'cadena-centro-suave';
 
   return (
     <div className="fixed inset-0 z-50 h-[100dvh] w-full overflow-hidden select-none">
-      {/* Cortina Izquierda */}
+      {/* Cortina Izquierda con cielo amatista sutil + terciopelo imperial */}
       <div
         className={
-          'absolute inset-y-0 left-0 w-1/2 border-r-2 border-yellow-400/55 transition-transform duration-1000 ease-in-out ' +
+          'absolute inset-y-0 left-0 w-1/2 overflow-hidden border-r-2 border-yellow-400/60 transition-transform duration-1000 ease-in-out ' +
           (abriendo ? '-translate-x-full' : 'translate-x-0')
         }
         style={{
           background:
-            'radial-gradient(circle at right center, rgba(64, 11, 108, 0.98) 0%, #150323 78%)',
+            'radial-gradient(circle at right center, rgba(72, 14, 120, 0.96) 0%, #140322 76%)',
         }}
-      />
+      >
+        {bgDesktop && (
+          <img
+            src={bgDesktop}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="hidden md:block absolute inset-0 w-[200%] max-w-none h-full object-cover opacity-28 mix-blend-screen pointer-events-none"
+          />
+        )}
+        {bgMobile && (
+          <img
+            src={bgMobile}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="block md:hidden absolute inset-0 w-[200%] max-w-none h-full object-cover opacity-30 mix-blend-screen pointer-events-none"
+          />
+        )}
+      </div>
 
       {/* Cortina Derecha */}
       <div
         className={
-          'absolute inset-y-0 right-0 w-1/2 border-l-2 border-yellow-400/55 transition-transform duration-1000 ease-in-out ' +
+          'absolute inset-y-0 right-0 w-1/2 overflow-hidden border-l-2 border-yellow-400/60 transition-transform duration-1000 ease-in-out ' +
           (abriendo ? 'translate-x-full' : 'translate-x-0')
         }
         style={{
           background:
-            'radial-gradient(circle at left center, rgba(64, 11, 108, 0.98) 0%, #150323 78%)',
+            'radial-gradient(circle at left center, rgba(72, 14, 120, 0.96) 0%, #140322 76%)',
         }}
-      />
+      >
+        {bgDesktop && (
+          <img
+            src={bgDesktop}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="hidden md:block absolute inset-y-0 right-0 w-[200%] max-w-none h-full object-cover opacity-28 mix-blend-screen pointer-events-none"
+          />
+        )}
+        {bgMobile && (
+          <img
+            src={bgMobile}
+            alt=""
+            aria-hidden="true"
+            referrerPolicy="no-referrer"
+            className="block md:hidden absolute inset-y-0 right-0 w-[200%] max-w-none h-full object-cover opacity-30 mix-blend-screen pointer-events-none"
+          />
+        )}
+      </div>
 
-      {/* Resplandor de fondo fijo y contenido (NUNCA genera scroll) */}
+      {/* ESCENOGRAFÍA DE PANTALLA COMPLETA (Haces de luz + Marco barroco + Motas de oro) */}
       <div
         className={
-          'pointer-events-none absolute inset-0 overflow-hidden flex items-center justify-center transition-opacity duration-700 ' +
+          'pointer-events-none absolute inset-0 z-[5] overflow-hidden transition-opacity duration-700 ' +
           (abriendo ? 'opacity-0' : 'opacity-100')
         }
         aria-hidden="true"
       >
-        <div
-          className="w-[340px] h-[340px] sm:w-[480px] sm:h-[480px] rounded-full aura-centro-ligera"
-          style={{
-            background:
-              fase === 'ceremonia'
-                ? 'radial-gradient(circle, rgba(243,208,120,0.34) 0%, rgba(216,27,96,0.10) 48%, transparent 72%)'
-                : 'radial-gradient(circle, rgba(229,185,76,0.24) 0%, rgba(126,34,206,0.10) 48%, transparent 72%)',
-          }}
+        {/* Haces de luz teatral descendiendo en diagonal */}
+        <span
+          className="haz-luz-imperial left-[4%] sm:left-[12%]"
+          style={{ '--ang': '-22deg', '--dur': '9.5s', '--delay': '0s' }}
         />
+        <span
+          className="haz-luz-imperial right-[4%] sm:right-[12%]"
+          style={{ '--ang': '22deg', '--dur': '10.5s', '--delay': '2.5s' }}
+        />
+
+        {/* Halo cálido radial central */}
+        <div
+          className="absolute inset-0 flex items-center justify-center"
+        >
+          <div
+            className="w-[420px] h-[420px] sm:w-[640px] sm:h-[640px] rounded-full aura-centro-ligera"
+            style={{
+              background:
+                fase === 'ceremonia'
+                  ? 'radial-gradient(circle, rgba(243,208,120,0.34) 0%, rgba(216,27,96,0.12) 44%, transparent 70%)'
+                  : 'radial-gradient(circle, rgba(229,185,76,0.24) 0%, rgba(126,34,206,0.12) 46%, transparent 70%)',
+            }}
+          />
+        </div>
+
+        {/* Motas de luz dorada ascendiendo por toda la pantalla */}
+        {MOTAS_ORO.map((m, idx) => (
+          <span
+            key={'mota-' + idx}
+            className="mota-oro-pantalla"
+            style={{
+              left: m.left,
+              width: m.size + 'px',
+              height: m.size + 'px',
+              '--dur': m.dur,
+              '--delay': m.delay,
+              '--drift': m.drift,
+              '--max-op': m.op,
+            }}
+          />
+        ))}
+
+        {/* Marco dorado imperial completo con filigranas barrocas en las 4 esquinas */}
+        <div className="absolute inset-3 sm:inset-5 md:inset-7 border border-yellow-400/25 rounded-2xl marco-filigrana-vivo">
+          <EsquinaBarrocaSvg className="absolute -top-1 -left-1 w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28" />
+          <EsquinaBarrocaSvg className="absolute -top-1 -right-1 w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 -scale-x-100" />
+          <EsquinaBarrocaSvg className="absolute -bottom-1 -left-1 w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 -scale-y-100" />
+          <EsquinaBarrocaSvg className="absolute -bottom-1 -right-1 w-16 h-16 sm:w-24 sm:h-24 md:w-28 md:h-28 -scale-x-100 -scale-y-100" />
+        </div>
       </div>
 
-      {/* Contenido principal centrado en una sola pantalla */}
+      {/* CONTENIDO CENTRAL (proporcionado para llenar sin generar scroll) */}
       <div
         className={
-          'relative z-10 w-full h-full flex flex-col items-center justify-center px-5 py-4 text-center overflow-y-auto overflow-x-hidden preloader-scroll-oculto transition-opacity duration-700 ' +
+          'relative z-10 w-full h-full flex flex-col items-center justify-center px-6 sm:px-10 py-6 text-center overflow-hidden transition-opacity duration-700 ' +
           (abriendo ? 'opacity-0 scale-105' : 'opacity-100 scale-100')
         }
       >
-        {/* MEDALLÓN CENTRAL ÚNICO: Escudo + Cadenas con Campanas + Lluvia de Estrellas contenida */}
-        <div className="relative w-full max-w-[330px] sm:max-w-[430px] h-[205px] sm:h-[250px] md:h-[275px] flex items-center justify-center mb-3 sm:mb-4 shrink-0 overflow-hidden rounded-3xl">
-          {/* Estrellas cayendo solo dentro de este medallón central */}
-          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            {ESTRELLAS_CENTRO.map((s, idx) => (
-              <span
-                key={'star-c-' + idx}
-                className="estrella-medallon"
-                style={{
-                  left: s.left,
-                  '--dur': s.dur,
-                  '--delay': s.delay,
-                  '--sway': s.sway,
-                  '--max-op': s.op,
-                }}
-              >
-                <EstrellaSvg size={s.size} tipo={s.tipo} color={s.color} />
-              </span>
-            ))}
-          </div>
-
-          {/* Cadena y campana izquierda enmarcando el escudo */}
-          <div className="pointer-events-none absolute top-0 left-2 sm:left-4 h-[175px] sm:h-[215px] opacity-85">
-            <CadenaCampanaSvg idSuffix="izq" className={'w-7 sm:w-9 h-full ' + cadenaClass} />
-          </div>
-
-          {/* Cadena y campana derecha enmarcando el escudo */}
-          <div className="pointer-events-none absolute top-0 right-2 sm:right-4 h-[175px] sm:h-[215px] opacity-85">
-            <CadenaCampanaSvg idSuffix="der" className={'w-7 sm:w-9 h-full ' + cadenaClass} />
-          </div>
-
-          {/* Escudo central protagonista */}
+        {/* ESCUDO GRANDE + AUREOLA SOLAR GIRATORIA + ONDAS EXPANSIVAS */}
+        <div className="relative mb-5 sm:mb-7 shrink-0 animate-float-slow">
           <div
             className={
-              'relative z-10 transition-transform duration-700 ' +
+              'relative transition-transform duration-1000 ' +
               (fase === 'ceremonia'
-                ? 'h-44 w-44 sm:h-56 sm:w-56 md:h-64 md:w-64 scale-105'
-                : 'h-40 w-40 sm:h-52 sm:w-52 md:h-60 md:w-60')
+                ? 'h-48 w-48 sm:h-64 sm:w-64 md:h-[300px] md:w-[300px] scale-105'
+                : 'h-44 w-44 sm:h-60 sm:w-60 md:h-[270px] md:w-[270px]')
             }
           >
+            {/* Anillos barrocos dorados girando suavemente */}
+            <AureolaSolarSvg activo={fase === 'ceremonia'} />
+
+            {/* Ondas expansivas doradas durante la melodía de adoración */}
+            {fase === 'ceremonia' && (
+              <>
+                <span className="onda-ceremonial" style={{ animationDelay: '0s' }} />
+                <span className="onda-ceremonial" style={{ animationDelay: '1.6s' }} />
+              </>
+            )}
+
+            {/* Imagen del escudo + onda gradual de brillo dorado */}
             {logoOk && data.media?.logoUrl && (
               <>
                 <img
@@ -245,10 +363,9 @@ export default function Preloader({ data, onStartWithMusic, onFinish }) {
                   alt={data.nombre}
                   referrerPolicy="no-referrer"
                   onError={() => setLogoOk(false)}
-                  className="relative w-full h-full object-contain drop-shadow-[0_0_20px_rgba(229,185,76,0.72)]"
+                  className="relative z-10 w-full h-full object-contain drop-shadow-[0_0_28px_rgba(229,185,76,0.8)]"
                 />
-                {/* Onda dorada suave solo sobre la silueta del escudo */}
-                <div className="pointer-events-none absolute inset-0 logo-onda-oro">
+                <div className="pointer-events-none absolute inset-0 z-20 logo-onda-oro">
                   <img
                     src={data.media.logoUrl}
                     alt=""
@@ -262,43 +379,43 @@ export default function Preloader({ data, onStartWithMusic, onFinish }) {
           </div>
         </div>
 
-        {/* FASE 1: BIENVENIDA */}
+        {/* FASE 1: BIENVENIDA IMPERIAL */}
         {fase === 'esperando' && (
-          <div className="relative z-10 max-w-xl mx-auto flex flex-col items-center anim-frase-apoteosica">
-            <p className="text-[11px] sm:text-xs uppercase tracking-[0.32em] text-teal-300 mb-1 flex items-center gap-2">
+          <div className="relative z-10 max-w-2xl mx-auto flex flex-col items-center anim-frase-apoteosica">
+            <p className="text-[11px] sm:text-xs uppercase tracking-[0.34em] text-teal-300 mb-1.5 flex items-center gap-2">
               <Sparkles className="w-3.5 h-3.5 text-yellow-300 shrink-0" />
               Portal Oficial • Festividad {data.anioFestividad}
               <Sparkles className="w-3.5 h-3.5 text-yellow-300 shrink-0" />
             </p>
 
-            <h1 className="font-festiva text-2xl sm:text-3xl md:text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-yellow-300 to-amber-500 drop-shadow-[0_4px_16px_rgba(0,0,0,0.8)] leading-tight">
+            <h1 className="font-festiva text-2xl sm:text-4xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-yellow-300 to-amber-500 drop-shadow-[0_5px_20px_rgba(0,0,0,0.85)] leading-tight">
               {data.nombre}
             </h1>
 
-            <p className="font-virreinal italic text-base sm:text-xl text-purple-100/90 mt-1">
+            <p className="font-virreinal italic text-lg sm:text-2xl text-purple-100/95 mt-1.5">
               Del 05 al 09 de enero {data.anioFestividad} • {data.ciudad}
             </p>
 
-            <div className="filigrana-dorada w-48 sm:w-56 my-3.5 sm:my-4" />
+            <div className="filigrana-dorada w-56 sm:w-72 my-4 sm:my-5" />
 
             <button
               type="button"
               onClick={iniciarCeremonia}
-              className="btn-dorado btn-ceremonial-pulso px-6 sm:px-7 py-3.5 rounded-2xl text-xs sm:text-sm uppercase tracking-[0.14em] flex items-center gap-2.5 shadow-2xl"
+              className="btn-dorado btn-ceremonial-pulso px-7 sm:px-9 py-3.5 sm:py-4 rounded-2xl text-xs sm:text-sm uppercase tracking-[0.15em] flex items-center gap-3 shadow-2xl"
             >
-              <Bell className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
               Ingresar y Adorar al Rey Burguitos
               <Volume2 className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
             </button>
 
-            <p className="text-[11px] text-purple-200/75 mt-2.5">
+            <p className="text-[11px] sm:text-xs text-purple-200/80 mt-3">
               Activa el sonido para escuchar la melodía de adoración y abrir el portal
             </p>
 
             <button
               type="button"
               onClick={cerrarConCortinas}
-              className="mt-3.5 text-[11px] uppercase tracking-widest text-purple-300/75 hover:text-yellow-300 flex items-center gap-1.5 transition"
+              className="mt-4 text-[11px] uppercase tracking-widest text-purple-300/75 hover:text-yellow-300 flex items-center gap-1.5 transition"
             >
               <VolumeX className="w-3.5 h-3.5" />
               Ingresar en silencio
@@ -306,50 +423,50 @@ export default function Preloader({ data, onStartWithMusic, onFinish }) {
           </div>
         )}
 
-        {/* FASE 2: SECUENCIA CEREMONIAL */}
+        {/* FASE 2: SECUENCIA CEREMONIAL APOTEÓSICA */}
         {fase === 'ceremonia' && (
           <div className="relative z-10 max-w-2xl mx-auto flex flex-col items-center justify-between">
-            <div className="min-h-[105px] flex flex-col items-center justify-center px-2">
+            <div className="min-h-[115px] flex flex-col items-center justify-center px-2">
               {acto === 1 && (
-                <div key="acto-1" className="anim-frase-apoteosica space-y-1.5">
-                  <p className="text-xs uppercase tracking-[0.32em] text-teal-300 flex items-center justify-center gap-2">
-                    <Bell className="w-3.5 h-3.5 text-yellow-300" />
+                <div key="acto-1" className="anim-frase-apoteosica space-y-2">
+                  <p className="text-xs uppercase tracking-[0.34em] text-teal-300 flex items-center justify-center gap-2">
+                    <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
                     Comienza la Adoración
                   </p>
-                  <p className="font-virreinal italic text-xl sm:text-3xl md:text-4xl font-semibold text-yellow-100 leading-snug">
+                  <p className="font-virreinal italic text-2xl sm:text-4xl font-semibold text-yellow-100 drop-shadow-[0_4px_16px_rgba(0,0,0,0.85)] leading-snug">
                     “{frase1}”
                   </p>
                 </div>
               )}
 
               {acto === 2 && (
-                <div key="acto-2" className="anim-frase-apoteosica space-y-1.5">
-                  <p className="font-caligrafia text-3xl sm:text-5xl text-yellow-300">
+                <div key="acto-2" className="anim-frase-apoteosica space-y-2">
+                  <p className="font-caligrafia text-4xl sm:text-5xl text-yellow-300 drop-shadow-[0_2px_14px_rgba(229,185,76,0.6)]">
                     Fe, Tradición y Elegancia
                   </p>
-                  <p className="font-virreinal text-xl sm:text-3xl md:text-4xl font-semibold text-white">
+                  <p className="font-virreinal text-2xl sm:text-4xl font-semibold text-white drop-shadow-[0_4px_16px_rgba(0,0,0,0.9)]">
                     {frase2}
                   </p>
                 </div>
               )}
 
               {acto === 3 && (
-                <div key="acto-3" className="anim-frase-apoteosica space-y-1.5">
-                  <p className="text-xs uppercase tracking-[0.32em] text-teal-300">
+                <div key="acto-3" className="anim-frase-apoteosica space-y-2">
+                  <p className="text-xs uppercase tracking-[0.34em] text-teal-300">
                     ¡Honor y Gloria!
                   </p>
-                  <h2 className="font-festiva text-2xl sm:text-4xl md:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-yellow-300 to-amber-500">
+                  <h2 className="font-festiva text-3xl sm:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-b from-yellow-100 via-yellow-300 to-amber-500 drop-shadow-[0_6px_24px_rgba(229,185,76,0.55)]">
                     {frase3}
                   </h2>
-                  <p className="font-virreinal italic text-base sm:text-xl text-purple-100">
+                  <p className="font-virreinal italic text-lg sm:text-2xl text-purple-100">
                     ¡Bienvenidos a la {data.nombre}!
                   </p>
                 </div>
               )}
             </div>
 
-            <div className="w-full flex flex-col items-center mt-4">
-              <div className="w-60 sm:w-80 h-1.5 bg-purple-950/90 rounded-full overflow-hidden border border-yellow-500/35">
+            <div className="w-full flex flex-col items-center mt-5">
+              <div className="w-64 sm:w-80 h-1.5 bg-purple-950/90 rounded-full overflow-hidden border border-yellow-500/35">
                 <div
                   className="h-full transition-all duration-100 rounded-full"
                   style={{
@@ -363,7 +480,7 @@ export default function Preloader({ data, onStartWithMusic, onFinish }) {
               <button
                 type="button"
                 onClick={cerrarConCortinas}
-                className="mt-3.5 text-[11px] uppercase tracking-widest text-yellow-200/80 hover:text-yellow-300 flex items-center gap-1 transition"
+                className="mt-4 text-[11px] uppercase tracking-widest text-yellow-200/80 hover:text-yellow-300 flex items-center gap-1 transition"
               >
                 Ir directo al portal
                 <ChevronRight className="w-3.5 h-3.5" />
