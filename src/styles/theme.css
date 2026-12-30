@@ -528,3 +528,80 @@ body,
   animation: carruselFlipIn 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 /* === FIN PARCHE 19 === */
+
+/* === PARCHE 20: PRECARGA LIGERA Y CENTRADA === */
+/* Contenedor oculto de scrollbar solo en precarga por seguridad en pantallas muy bajas */
+.preloader-scroll-oculto {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.preloader-scroll-oculto::-webkit-scrollbar {
+  display: none;
+}
+
+/* Cadena ceremonial liviana (solo transform GPU, sin filtros pesados) */
+@keyframes cadenaMecerLigera {
+  0%, 100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+
+.cadena-centro-suave {
+  transform-origin: top center;
+  animation: cadenaMecerLigera 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
+.cadena-centro-activa {
+  transform-origin: top center;
+  animation: cadenaMecerLigera 1.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Caída de estrellas contenida únicamente dentro del medallón central (GPU pura) */
+@keyframes estrellaMedallonCaida {
+  0% {
+    transform: translate3d(0, -18px, 0) rotate(0deg) scale(0.7);
+    opacity: 0;
+  }
+  20% {
+    opacity: var(--max-op, 0.9);
+  }
+  78% {
+    opacity: var(--max-op, 0.85);
+  }
+  100% {
+    transform: translate3d(var(--sway, 8px), 250px, 0) rotate(180deg) scale(0.65);
+    opacity: 0;
+  }
+}
+
+.estrella-medallon {
+  position: absolute;
+  top: 0;
+  animation: estrellaMedallonCaida var(--dur, 5.2s) linear infinite;
+  animation-delay: var(--delay, 0s);
+  will-change: transform, opacity;
+}
+
+/* Aura dorada suave en el centro (sin blur animado ni conic-gradient gigante) */
+@keyframes auraCentroSuave {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.04);
+  }
+}
+
+.aura-centro-ligera {
+  animation: auraCentroSuave 5.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+/* === FIN PARCHE 20 === */

@@ -201,7 +201,7 @@ export default function App() {
         <Footer data={data} onOpenAdmin={() => setActiveTab('admin')} />
       </div>
 
-      <CapaFrente media={data.media} />
+      {!loading && <CapaFrente media={data.media} />}
 
       {!loading && (
         <ReproductorFlotante
