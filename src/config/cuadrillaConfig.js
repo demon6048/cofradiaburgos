@@ -40,8 +40,8 @@ export const DEFAULT_CUADRILLA_CONFIG = {
     invitacionBg2Url: 'https://i.imgur.com/1fUPaz9.png',
     invitacionBg3Nombre: 'Modelo 3 • Devoción 2027',
     invitacionBg3Url: 'https://i.imgur.com/s7kHJWr.png',
-    invitacionMostrarEscudo: true,
-    invitacionMostrarCajas: true,
+    invitacionMostrarEscudo: false,
+    invitacionMostrarCajas: false,
     invitacionWebUrl: 'https://cofradiaburgos.vercel.app',
     // Compatibilidad
     heroBgUrl: 'https://i.imgur.com/s7kHJWr.png',

@@ -37,6 +37,21 @@ const PRESET_MOVIL_FONDO = 'https://i.imgur.com/zjDAPys.png';
 const PRESET_MOVIL_FRENTE = 'https://i.imgur.com/n1x3onb.png';
 const DEFAULT_SECURE_PIN = '@burgos2027@';
 
+function normalizeImgurInput(raw) {
+  const trimmed = (raw || '').trim();
+  if (!trimmed || trimmed.startsWith('data:') || trimmed.startsWith('/')) return trimmed;
+  let url = trimmed.replace(/^http:\/\//i, 'https://');
+  const single = url.match(/^https:\/\/(?:www\.|m\.)?imgur\.com\/([a-zA-Z0-9]+)(?:\/?|\?.*)?$/i);
+  if (single && single[1]) {
+    url = 'https://i.imgur.com/' + single[1] + '.png';
+  }
+  return url;
+}
+
+function isImgurAlbumUrl(raw) {
+  return /imgur\.com\/(?:a|gallery)\//i.test((raw || '').trim());
+}
+
 function compressImageFile(file, maxWidth = 1360, quality = 0.78, keepAlpha = false) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -1308,7 +1323,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
               3 Modelos de Tarjeta de Invitación (Estado WhatsApp 1080 × 1920)
             </h3>
             <p className="text-xs text-purple-200/80 mt-0.5">
-              Sube o pega el enlace Imgur de cada diseño. Los visitantes podrán escoger entre estos 3 modelos al crear su invitación.
+              Pega el enlace directo de Imgur (<code>https://i.imgur.com/....png</code> o <code>.jpg</code>) o sube cada diseño desde tu PC, y luego pulsa <b>Guardar en Nube</b>.
             </p>
           </div>
 
@@ -1317,100 +1332,148 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
               { num: 1, urlKey: 'invitacionBg1Url', nameKey: 'invitacionBg1Nombre', defName: 'Modelo 1 • Imperial' },
               { num: 2, urlKey: 'invitacionBg2Url', nameKey: 'invitacionBg2Nombre', defName: 'Modelo 2 • Gala Dorada' },
               { num: 3, urlKey: 'invitacionBg3Url', nameKey: 'invitacionBg3Nombre', defName: 'Modelo 3 • Devoción 2027' },
-            ].map((slot) => (
-              <div
-                key={slot.num}
-                className="p-4 rounded-2xl bg-purple-950/75 border border-yellow-500/35 space-y-3 flex flex-col"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-teal-300">
-                    Tarjeta #{slot.num}
-                  </span>
-                  <span className="text-[10px] font-mono text-yellow-200/80">9:16 (1080×1920)</span>
-                </div>
+            ].map((slot) => {
+              const currentUrl = form.media[slot.urlKey] || '';
+              const isAlbum = isImgurAlbumUrl(currentUrl);
+              return (
+                <div
+                  key={slot.num}
+                  className="p-4 rounded-2xl bg-purple-950/75 border border-yellow-500/35 space-y-3 flex flex-col"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold uppercase tracking-wider text-teal-300">
+                      Tarjeta #{slot.num}
+                    </span>
+                    <span className="text-[10px] font-mono text-yellow-200/80">9:16 (1080×1920)</span>
+                  </div>
 
-                <div className="flex justify-center">
-                  <div className="w-36 aspect-[9/16] rounded-xl overflow-hidden border-2 border-yellow-400/45 bg-[#160424] shadow-lg">
-                    {form.media[slot.urlKey] && (
-                      <img
-                        src={form.media[slot.urlKey]}
-                        alt={slot.defName}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
+                  <div className="flex justify-center">
+                    <div className="w-36 aspect-[9/16] rounded-xl overflow-hidden border-2 border-yellow-400/45 bg-[#160424] shadow-lg">
+                      {currentUrl && (
+                        <img
+                          src={currentUrl}
+                          alt={slot.defName}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] text-purple-200 block mb-1">
+                      Nombre visible para el público
+                    </label>
+                    <input
+                      type="text"
+                      value={form.media[slot.nameKey] ?? slot.defName}
+                      onChange={(e) =>
+                        updateForm({
+                          ...form,
+                          media: { ...form.media, [slot.nameKey]: e.target.value },
+                        })
+                      }
+                      className="w-full px-3 py-1.5 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] text-purple-200 block mb-1">
+                      URL directa de la imagen (i.imgur.com)
+                    </label>
+                    <input
+                      type="text"
+                      value={
+                        currentUrl.startsWith('data:image/')
+                          ? '[Imagen Modelo ' + slot.num + ' guardada en Firebase]'
+                          : currentUrl
+                      }
+                      onChange={(e) =>
+                        updateForm({
+                          ...form,
+                          media: { ...form.media, [slot.urlKey]: normalizeImgurInput(e.target.value) },
+                        })
+                      }
+                      placeholder="https://i.imgur.com/ejemplo.jpg"
+                      className="w-full px-3 py-1.5 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
+                    />
+                    {isAlbum && (
+                      <p className="text-[11px] text-rose-300 mt-1 leading-tight">
+                        Ese es un enlace de álbum (<code>/a/</code>). Haz clic derecho en la foto en Imgur → "Copiar dirección de imagen" (<code>i.imgur.com/...</code>).
+                      </p>
                     )}
                   </div>
-                </div>
 
-                <div>
-                  <label className="text-[11px] text-purple-200 block mb-1">
-                    Nombre visible para el público
+                  <label className="w-full py-2 px-3 rounded-xl bg-teal-500/20 border border-teal-400/45 text-teal-200 text-xs font-semibold cursor-pointer hover:bg-teal-500/30 flex items-center justify-center gap-1.5 mt-auto">
+                    <Upload className="w-3.5 h-3.5" />
+                    Subir Modelo {slot.num} desde PC
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleImageUpload(slot.urlKey, e.target.files?.[0])}
+                    />
                   </label>
-                  <input
-                    type="text"
-                    value={form.media[slot.nameKey] ?? slot.defName}
-                    onChange={(e) =>
-                      updateForm({
-                        ...form,
-                        media: { ...form.media, [slot.nameKey]: e.target.value },
-                      })
-                    }
-                    className="w-full px-3 py-1.5 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
-                  />
                 </div>
-
-                <div>
-                  <label className="text-[11px] text-purple-200 block mb-1">
-                    URL de la imagen (Imgur o web)
-                  </label>
-                  <input
-                    type="text"
-                    value={
-                      (form.media[slot.urlKey] || '').startsWith('data:image/')
-                        ? '[Imagen Modelo ' + slot.num + ' guardada en Firebase]'
-                        : form.media[slot.urlKey] || ''
-                    }
-                    onChange={(e) =>
-                      updateForm({
-                        ...form,
-                        media: { ...form.media, [slot.urlKey]: e.target.value },
-                      })
-                    }
-                    placeholder="https://i.imgur.com/..."
-                    className="w-full px-3 py-1.5 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
-                  />
-                </div>
-
-                <label className="w-full py-2 px-3 rounded-xl bg-teal-500/20 border border-teal-400/45 text-teal-200 text-xs font-semibold cursor-pointer hover:bg-teal-500/30 flex items-center justify-center gap-1.5 mt-auto">
-                  <Upload className="w-3.5 h-3.5" />
-                  Subir Modelo {slot.num} desde PC
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => handleImageUpload(slot.urlKey, e.target.files?.[0])}
-                  />
-                </label>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
-          <div className="pt-3 border-t border-yellow-500/20">
-            <label className="text-xs font-semibold text-yellow-200 block mb-1.5">
-              Link web oficial que se envía por WhatsApp
+          {/* Configuración de las Tarjetas de Invitación (restaurada y sincronizada) */}
+          <div className="grid md:grid-cols-3 gap-4 pt-3 border-t border-yellow-500/20">
+            <div>
+              <label className="text-xs font-semibold text-yellow-200 block mb-1.5">
+                Link web oficial que se envía por WhatsApp
+              </label>
+              <input
+                type="text"
+                value={form.media.invitacionWebUrl || 'https://cofradiaburgos.vercel.app'}
+                onChange={(e) =>
+                  updateForm({
+                    ...form,
+                    media: { ...form.media, invitacionWebUrl: e.target.value },
+                  })
+                }
+                placeholder="https://cofradiaburgos.vercel.app"
+                className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-xs text-white"
+              />
+            </div>
+
+            <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-purple-950/75 border border-yellow-500/25 text-xs text-purple-100 cursor-pointer">
+              <span>
+                <b className="text-yellow-200 block">Mostrar escudo automático</b>
+                Déjalo desactivado si tus 3 artes ya traen escudo arriba.
+              </span>
+              <input
+                type="checkbox"
+                checked={form.media.invitacionMostrarEscudo === true}
+                onChange={(e) =>
+                  updateForm({
+                    ...form,
+                    media: { ...form.media, invitacionMostrarEscudo: e.target.checked },
+                  })
+                }
+                className="accent-yellow-400 w-4 h-4 shrink-0"
+              />
             </label>
-            <input
-              type="text"
-              value={form.media.invitacionWebUrl || 'https://cofradiaburgos.vercel.app'}
-              onChange={(e) =>
-                updateForm({
-                  ...form,
-                  media: { ...form.media, invitacionWebUrl: e.target.value },
-                })
-              }
-              placeholder="https://cofradiaburgos.vercel.app"
-              className="w-full max-w-md px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-xs text-white"
-            />
+
+            <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-purple-950/75 border border-yellow-500/25 text-xs text-purple-100 cursor-pointer">
+              <span>
+                <b className="text-yellow-200 block">Cajas oscuras tras el texto</b>
+                Déjalo desactivado si tus 3 artes ya traen cinta y fondo oscuro.
+              </span>
+              <input
+                type="checkbox"
+                checked={form.media.invitacionMostrarCajas === true}
+                onChange={(e) =>
+                  updateForm({
+                    ...form,
+                    media: { ...form.media, invitacionMostrarCajas: e.target.checked },
+                  })
+                }
+                className="accent-yellow-400 w-4 h-4 shrink-0"
+              />
+            </label>
           </div>
         </div>
       )}

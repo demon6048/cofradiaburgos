@@ -40,10 +40,96 @@ function formatPeruPhone(raw) {
   return digits;
 }
 
-function toCorsSafeUrl(src) {
-  if (!src || src.startsWith('data:') || src.startsWith('/')) return src;
-  const sep = src.includes('?') ? '&' : '?';
-  return src + sep + 'cors=1';
+function normalizeImageUrl(raw) {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('data:') || trimmed.startsWith('/')) return trimmed;
+
+  let url = trimmed.replace(/^http:\/\//i, 'https://');
+  // Convertir enlace de página Imgur (imgur.com/abc1234) a enlace directo (i.imgur.com/abc1234.png)
+  const imgurSingle = url.match(/^https:\/\/(?:www\.|m\.)?imgur\.com\/([a-zA-Z0-9]+)(?:\/?|\?.*)?$/i);
+  if (imgurSingle && imgurSingle[1]) {
+    url = 'https://i.imgur.com/' + imgurSingle[1] + '.png';
+  }
+  return url;
+}
+
+// Carga inteligente de imagen para Canvas: evita choque de caché CORS con Chrome/Edge
+async function loadImageForCanvas(rawSrc) {
+  const src = normalizeImageUrl(rawSrc);
+  if (!src) return { img: null, tainted: false, cleanup: () => {} };
+
+  const loadTag = (url, useCors) =>
+    new Promise((resolve, reject) => {
+      const img = new Image();
+      if (useCors) img.crossOrigin = 'anonymous';
+      img.referrerPolicy = 'no-referrer';
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = url;
+    });
+
+  // 1. Imágenes locales o base64: carga directa y limpia
+  if (src.startsWith('data:') || src.startsWith('/')) {
+    try {
+      const img = await loadTag(src, false);
+      return { img, tainted: false, cleanup: () => {} };
+    } catch {
+      return { img: null, tainted: false, cleanup: () => {} };
+    }
+  }
+
+  // 2. Fetch CORS con cache:'no-store' -> Blob local (nunca choca con la caché de <img>)
+  try {
+    const resp = await fetch(src, {
+      mode: 'cors',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+    });
+    if (resp.ok) {
+      const blob = await resp.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const img = await loadTag(objUrl, false);
+      return {
+        img,
+        tainted: false,
+        cleanup: () => URL.revokeObjectURL(objUrl),
+      };
+    }
+  } catch {
+    // Continúa al siguiente método
+  }
+
+  // 3. Intento directo con crossOrigin + parámetro anticaché
+  try {
+    const sep = src.includes('?') ? '&' : '?';
+    const img = await loadTag(src + sep + 'cb=' + Date.now(), true);
+    return { img, tainted: false, cleanup: () => {} };
+  } catch {
+    // Continúa al respaldo visual
+  }
+
+  // 4. Respaldo visual sin CORS (garantiza que la imagen SIEMPRE se vea en pantalla)
+  try {
+    const img = await loadTag(src, false);
+    return { img, tainted: true, cleanup: () => {} };
+  } catch {
+    return { img: null, tainted: false, cleanup: () => {} };
+  }
+}
+
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
 }
 
 function wrapLines(ctx, text, maxWidth, maxLines = 5) {
@@ -121,29 +207,32 @@ export default function InvitacionCanvas({ data }) {
       {
         id: 1,
         nombre: data.media?.invitacionBg1Nombre || 'Modelo 1 • Imperial',
-        url:
+        url: normalizeImageUrl(
           data.media?.invitacionBg1Url ||
-          data.media?.invitacionBgUrl ||
-          data.media?.pageBgMobileUrl ||
-          '',
+            data.media?.invitacionBgUrl ||
+            data.media?.pageBgMobileUrl ||
+            ''
+        ),
       },
       {
         id: 2,
         nombre: data.media?.invitacionBg2Nombre || 'Modelo 2 • Gala Dorada',
-        url:
+        url: normalizeImageUrl(
           data.media?.invitacionBg2Url ||
-          data.media?.pageBgDesktopUrl ||
-          data.media?.pageBgMobileUrl ||
-          '',
+            data.media?.pageBgDesktopUrl ||
+            data.media?.pageBgMobileUrl ||
+            ''
+        ),
       },
       {
         id: 3,
         nombre: data.media?.invitacionBg3Nombre || 'Modelo 3 • Devoción 2027',
-        url:
+        url: normalizeImageUrl(
           data.media?.invitacionBg3Url ||
-          data.media?.pageBgMobileUrl ||
-          data.media?.pageBgDesktopUrl ||
-          '',
+            data.media?.pageBgMobileUrl ||
+            data.media?.pageBgDesktopUrl ||
+            ''
+        ),
       },
     ],
     [data.media]
@@ -162,12 +251,17 @@ export default function InvitacionCanvas({ data }) {
   const [verCalibracion, setVerCalibracion] = useState(false);
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [enviando, setEnviando] = useState(false);
+  const [imagenCargadaOk, setImagenCargadaOk] = useState(true);
 
   const [waPreviewIdx, setWaPreviewIdx] = useState(() =>
     pickRandomIndex(PLANTILLAS_WHATSAPP.length)
   );
   const [copiado, setCopiado] = useState(false);
   const [aviso, setAviso] = useState('');
+
+  // Configuración controlada desde el Panel de Control (apagadas por defecto para artes completos)
+  const mostrarEscudo = data.media?.invitacionMostrarEscudo === true;
+  const mostrarCajas = data.media?.invitacionMostrarCajas === true;
 
   useEffect(() => {
     let active = true;
@@ -197,7 +291,6 @@ export default function InvitacionCanvas({ data }) {
   const fondoActivo = fondoTemporal || modeloActual.url;
   const webUrlOficial = getDefaultWebUrl(data.media?.invitacionWebUrl);
 
-  // Texto corto exclusivo para WhatsApp (no repite el texto de la tarjeta)
   const mensajeWhatsappActual = useMemo(() => {
     const fn = PLANTILLAS_WHATSAPP[waPreviewIdx] || PLANTILLAS_WHATSAPP[0];
     return fn({
@@ -228,6 +321,7 @@ export default function InvitacionCanvas({ data }) {
   const handleSelectModelo = (idx) => {
     setModeloIdx(idx);
     setFondoTemporal('');
+    setAviso('');
   };
 
   const handleProbarFondoLocal = (file) => {
@@ -243,23 +337,75 @@ export default function InvitacionCanvas({ data }) {
   };
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    const { width: W, height: H, zones } = INVITACION_LAYOUT;
+    let cancelled = false;
+    let cleanupBg = () => {};
+    let cleanupLogo = () => {};
 
-    const drawAll = (bgImg) => {
+    const renderCanvas = async () => {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const { width: W, height: H, zones } = INVITACION_LAYOUT;
+
+      const [bgRes, logoRes] = await Promise.all([
+        loadImageForCanvas(fondoActivo),
+        mostrarEscudo
+          ? loadImageForCanvas(data.media?.logoUrl)
+          : Promise.resolve({ img: null, tainted: false, cleanup: () => {} }),
+      ]);
+
+      cleanupBg = bgRes.cleanup;
+      cleanupLogo = logoRes.cleanup;
+
+      if (cancelled) {
+        cleanupBg();
+        cleanupLogo();
+        return;
+      }
+
+      setImagenCargadaOk(Boolean(bgRes.img || !fondoActivo));
+
       ctx.fillStyle = data.theme.primaryDark || '#160424';
       ctx.fillRect(0, 0, W, H);
 
-      if (bgImg) {
-        const scale = Math.max(W / bgImg.width, H / bgImg.height);
-        const nw = bgImg.width * scale;
-        const nh = bgImg.height * scale;
-        ctx.drawImage(bgImg, (W - nw) / 2, (H - nh) / 2, nw, nh);
+      if (bgRes.img) {
+        const scale = Math.max(W / bgRes.img.width, H / bgRes.img.height);
+        const nw = bgRes.img.width * scale;
+        const nh = bgRes.img.height * scale;
+        ctx.drawImage(bgRes.img, (W - nw) / 2, (H - nh) / 2, nw, nh);
+      }
+
+      // Escudo opcional (solo si se activó en Panel de Control)
+      if (mostrarEscudo && logoRes.img) {
+        const maxSize = 360;
+        const ratio = Math.min(maxSize / logoRes.img.width, maxSize / logoRes.img.height);
+        const dw = logoRes.img.width * ratio;
+        const dh = logoRes.img.height * ratio;
+        ctx.save();
+        ctx.shadowColor = 'rgba(229, 185, 76, 0.45)';
+        ctx.shadowBlur = 24;
+        ctx.drawImage(logoRes.img, (W - dw) / 2, 160, dw, dh);
+        ctx.restore();
       }
 
       ctx.textAlign = 'center';
+
+      // Cajas oscuras opcionales (solo si se activó en Panel de Control)
+      if (mostrarCajas) {
+        const drawSoftBox = (z, border) => {
+          ctx.save();
+          drawRoundedRect(ctx, z.x - 16, z.y - 10, z.w + 32, z.h + 20, 22);
+          ctx.fillStyle = 'rgba(20, 4, 36, 0.62)';
+          ctx.fill();
+          ctx.strokeStyle = border;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        };
+        drawSoftBox(zones.cintaNombre, 'rgba(229, 185, 76, 0.55)');
+        drawSoftBox(zones.mensaje, 'rgba(229, 185, 76, 0.32)');
+        drawSoftBox(zones.pasaje, 'rgba(0, 191, 165, 0.45)');
+      }
 
       // 1A. "Con especial devoción para:" ARRIBA DE LA CINTA en caligrafía Great Vibes
       ctx.save();
@@ -361,37 +507,24 @@ export default function InvitacionCanvas({ data }) {
       }
     };
 
-    if (!fondoActivo) {
-      drawAll(null);
-      return;
-    }
-
-    let cancelled = false;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.referrerPolicy = 'no-referrer';
-    img.onload = () => {
-      if (!cancelled) drawAll(img);
-    };
-    img.onerror = () => {
-      // Segundo intento sin parámetro ?cors=1
-      const fallbackImg = new Image();
-      fallbackImg.crossOrigin = 'anonymous';
-      fallbackImg.referrerPolicy = 'no-referrer';
-      fallbackImg.onload = () => {
-        if (!cancelled) drawAll(fallbackImg);
-      };
-      fallbackImg.onerror = () => {
-        if (!cancelled) drawAll(null);
-      };
-      fallbackImg.src = fondoActivo;
-    };
-    img.src = toCorsSafeUrl(fondoActivo);
+    renderCanvas();
 
     return () => {
       cancelled = true;
+      cleanupBg();
+      cleanupLogo();
     };
-  }, [data, invitado, mensaje, pasaje, fondoActivo, mostrarGuia, fontsLoaded]);
+  }, [
+    data,
+    invitado,
+    mensaje,
+    pasaje,
+    fondoActivo,
+    mostrarGuia,
+    fontsLoaded,
+    mostrarEscudo,
+    mostrarCajas,
+  ]);
 
   const exportarCanvasBlob = (mime = 'image/jpeg', quality = 0.94) =>
     new Promise((resolve) => {
@@ -419,7 +552,7 @@ export default function InvitacionCanvas({ data }) {
     const blob = await exportarCanvasBlob('image/png', 1);
     if (!blob) {
       setAviso(
-        'No se pudo exportar la fotografía por bloqueo CORS de la imagen de fondo. Sube el fondo desde tu PC en el Panel de Control.'
+        'El servidor de esa imagen bloquea la descarga directa (CORS). Usa un enlace directo de i.imgur.com o sube el modelo desde tu PC en el Panel de Control.'
       );
       return;
     }
@@ -429,21 +562,21 @@ export default function InvitacionCanvas({ data }) {
     );
   };
 
-  // Botón principal: envía FOTO + MENSAJE corto por WhatsApp
   const enviarFotoYMensajeWhatsapp = async () => {
     setEnviando(true);
     setAviso('');
 
     const textoEnvio = mensajeWhatsappActual;
     const phone = formatPeruPhone(telefonoDestino);
-    const fileName = 'invitacion-' + (data.id || 'cuadrilla') + '-' + (data.anioFestividad || '2027') + '.jpg';
+    const fileName =
+      'invitacion-' + (data.id || 'cuadrilla') + '-' + (data.anioFestividad || '2027') + '.jpg';
 
     try {
       const jpgBlob = await exportarCanvasBlob('image/jpeg', 0.94);
 
       if (!jpgBlob) {
         setAviso(
-          'No se pudo preparar la foto para compartir (bloqueo CORS del fondo). Sube el fondo desde tu PC en Panel de Control.'
+          'El enlace de esa imagen bloquea la exportación (CORS). Usa un enlace directo i.imgur.com/...png o sube la imagen desde tu PC en el Panel de Control.'
         );
         setEnviando(false);
         return;
@@ -451,7 +584,6 @@ export default function InvitacionCanvas({ data }) {
 
       const file = new File([jpgBlob], fileName, { type: 'image/jpeg' });
 
-      // 1. MÓVIL (Android / iOS): Web Share con ARCHIVO + TEXTO juntos directo a WhatsApp
       const puedeCompartirFoto =
         !phone &&
         typeof navigator !== 'undefined' &&
@@ -460,13 +592,12 @@ export default function InvitacionCanvas({ data }) {
         navigator.canShare({ files: [file] });
 
       if (puedeCompartirFoto) {
-        // Respaldo silencioso del texto en el portapapeles (por si algún iPhone omite la leyenda)
         try {
           if (navigator.clipboard?.writeText) {
             await navigator.clipboard.writeText(textoEnvio);
           }
         } catch {
-          // Ignorar si el navegador bloquea el portapapeles antes de compartir
+          // Ignorar
         }
 
         await navigator.share({
@@ -480,8 +611,6 @@ export default function InvitacionCanvas({ data }) {
         return;
       }
 
-      // 2. COMPUTADORA O ENVÍO A UN NÚMERO ESPECÍFICO:
-      // Copia la foto PNG al portapapeles (para Ctrl+V en WhatsApp Web), la descarga y abre WhatsApp con el mensaje
       let fotoCopiada = false;
       try {
         const pngBlob = await exportarCanvasBlob('image/png', 1);
@@ -495,7 +624,6 @@ export default function InvitacionCanvas({ data }) {
         fotoCopiada = false;
       }
 
-      // Descarga automática como respaldo para adjuntar en un clic
       descargarBlob(jpgBlob, fileName);
 
       const waUrl = phone
@@ -510,7 +638,6 @@ export default function InvitacionCanvas({ data }) {
               '). Adjúntala en el chat de WhatsApp que se acaba de abrir junto al mensaje.'
       );
 
-      // Abrir WhatsApp con enlace nativo sin bloqueo de popups
       const a = document.createElement('a');
       a.href = waUrl;
       a.target = '_blank';
@@ -568,9 +695,15 @@ export default function InvitacionCanvas({ data }) {
         </div>
       )}
 
+      {!imagenCargadaOk && (
+        <div className="mb-6 p-3.5 rounded-xl bg-rose-500/20 border border-rose-400/50 text-rose-100 text-xs sm:text-sm">
+          No se pudo cargar la imagen del <b>{modeloActual.nombre}</b>. Verifica en el Panel de Control que el enlace sea directo (<code>https://i.imgur.com/....png</code> o <code>.jpg</code>).
+        </div>
+      )}
+
       <div className="grid lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-6 space-y-5">
-          {/* SELECTOR DE 3 MODELOS */}
+          {/* SELECTOR DE 3 MODELOS (sin crossOrigin en miniaturas para evitar bloqueo de caché) */}
           <div className="glass-morado rounded-2xl p-5 space-y-3">
             <div className="flex items-center justify-between">
               <label className="text-xs uppercase tracking-wider text-yellow-300 font-bold flex items-center gap-2">
@@ -602,7 +735,6 @@ export default function InvitacionCanvas({ data }) {
                         <img
                           src={m.url}
                           alt={m.nombre}
-                          crossOrigin="anonymous"
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
@@ -690,7 +822,6 @@ export default function InvitacionCanvas({ data }) {
               />
             </div>
 
-            {/* Vista compacta del texto corto que acompaña a la foto en WhatsApp */}
             <div className="p-3.5 rounded-xl bg-emerald-950/35 border border-emerald-500/35 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] uppercase tracking-wider text-emerald-300 font-bold">
@@ -712,7 +843,6 @@ export default function InvitacionCanvas({ data }) {
               </p>
             </div>
 
-            {/* Número opcional para PC o envío directo */}
             <div>
               <label className="text-[11px] uppercase tracking-wider text-purple-200/85 font-semibold flex items-center gap-1.5 mb-1">
                 <Phone className="w-3.5 h-3.5 text-emerald-300" />
@@ -727,7 +857,6 @@ export default function InvitacionCanvas({ data }) {
               />
             </div>
 
-            {/* BOTÓN PRINCIPAL: FOTO + MENSAJE POR WHATSAPP */}
             <button
               type="button"
               onClick={enviarFotoYMensajeWhatsapp}
