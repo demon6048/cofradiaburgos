@@ -446,3 +446,85 @@ body {
   will-change: transform, opacity;
 }
 /* === FIN PARCHE 15 === */
+
+/* === PARCHE 19: CARRUSEL EFECTOS Y ANTI-DESCUADRE === */
+html,
+body,
+#root {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+@keyframes carruselFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes carruselSlideNext {
+  from {
+    opacity: 0;
+    transform: translate3d(42px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes carruselSlidePrev {
+  from {
+    opacity: 0;
+    transform: translate3d(-42px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes carruselZoomIn {
+  from {
+    opacity: 0;
+    transform: scale(1.09);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes carruselFlipIn {
+  from {
+    opacity: 0;
+    transform: perspective(1000px) rotateY(16deg) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1000px) rotateY(0deg) scale(1);
+  }
+}
+
+.anim-carrusel-fade {
+  animation: carruselFadeIn 0.65s ease-out both;
+}
+
+.anim-carrusel-slide-next {
+  animation: carruselSlideNext 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-carrusel-slide-prev {
+  animation: carruselSlidePrev 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-carrusel-zoom {
+  animation: carruselZoomIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-carrusel-flip {
+  animation: carruselFlipIn 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* === FIN PARCHE 19 === */

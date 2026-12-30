@@ -454,6 +454,23 @@ export const DEFAULT_CUADRILLA_CONFIG = {
 
   galeria: [],
 
+  galeriaConfig: {
+    activo: true,
+    titulo: 'Galería Fotográfica Oficial',
+    ubicacion: 'abajo', // 'arriba' | 'abajo'
+    intervaloSeg: 5,
+    efecto: 'desvanecer', // 'desvanecer' | 'deslizar' | 'zoom' | 'voltear' | 'ninguno'
+    opacidadMarco: 0.78,
+    opacidadFoto: 1,
+    fondoDifuminado: true,
+    autoPlay: true,
+    ajuste: 'contain', // 'contain' | 'cover'
+    altura: 'media', // 'compacta' | 'media' | 'grande'
+    mostrarMiniaturas: true,
+    mostrarControles: true,
+    bordeDorado: true,
+  },
+
   catalogo: [
     { id: 1, nombre: 'Polo Oficial de Ensayo 2027', precio: 'S/ 45.00', categoria: 'Indumentaria', descripcion: 'Algodón pima morado imperial con estampado dorado del escudo Señor de Burgos.' },
     { id: 2, nombre: 'Gorra Bordada Señor de Burgos', precio: 'S/ 35.00', categoria: 'Accesorios', descripcion: 'Bordado 3D en hilo dorado y detalles turquesa.' },

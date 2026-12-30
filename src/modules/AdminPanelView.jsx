@@ -1644,139 +1644,407 @@ export default function AdminPanelView({ data, cloudStatus, onSave }) {
 
       {/* TAB 3: GALERÍA / CARRUSEL DE FOTOS (20+ FOTOS) */}
       {tab === 'galeria' && (
-        <div className="glass-morado rounded-2xl p-6 space-y-6">
-          <div>
-            <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
-              <Camera className="w-5 h-5 text-teal-300" />
-              Carrusel de Fotos en Inicio ({(form.galeria || []).length} fotos)
-            </h3>
-            <p className="text-xs text-purple-200/80 mt-0.5">
-              Para 20 o más fotos usa enlaces directos de Imgur (<code>https://i.imgur.com/...</code>) para mantener la página rapidísima en celulares y computadora.
-            </p>
-          </div>
+        <div className="space-y-6">
+          {/* MÓDULO DE CONFIGURACIÓN DEL CARRUSEL */}
+          <div className="glass-morado rounded-2xl p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
+                  <Sliders className="w-5 h-5 text-teal-300" />
+                  Configuración del Carrusel (Efectos, Tiempo y Transparencia)
+                </h3>
+                <p className="text-xs text-purple-200/80 mt-0.5">
+                  Personaliza cómo se ven y pasan tus fotos tanto en computadora como en celular. Recuerda pulsar <b>Guardar en Nube</b> al terminar.
+                </p>
+              </div>
 
-          <div className="grid lg:grid-cols-2 gap-5">
-            {/* Pegado masivo de 20+ enlaces de una sola vez */}
-            <div className="p-4 rounded-2xl bg-purple-950/75 border border-teal-400/35 space-y-3">
-              <label className="text-xs font-bold uppercase tracking-wider text-teal-300 block">
-                Carga rápida masiva (pega 20+ enlaces, uno por línea)
-              </label>
-              <textarea
-                rows={5}
-                value={bulkUrlsText}
-                onChange={(e) => setBulkUrlsText(e.target.value)}
-                placeholder={'https://i.imgur.com/foto1.jpg\nhttps://i.imgur.com/foto2.jpg\nhttps://i.imgur.com/foto3.jpg'}
-                className="w-full px-3 py-2 rounded-xl bg-purple-950 border border-teal-400/30 text-xs text-white font-mono"
-              />
-              <button
-                type="button"
-                onClick={agregarFotosMasivas}
-                className="btn-dorado w-full py-2.5 rounded-xl text-xs uppercase flex items-center justify-center gap-1.5"
-              >
-                <Plus className="w-4 h-4" />
-                Agregar todos los enlaces al carrusel
-              </button>
-            </div>
-
-            {/* Agregar 1 foto con título */}
-            <div className="p-4 rounded-2xl bg-purple-950/75 border border-yellow-500/30 space-y-3">
-              <label className="text-xs font-bold uppercase tracking-wider text-yellow-300 block">
-                Agregar una foto con descripción
-              </label>
-              <input
-                type="text"
-                value={nuevaFotoUrl}
-                onChange={(e) => setNuevaFotoUrl(e.target.value)}
-                placeholder="https://i.imgur.com/ejemplo.jpg"
-                className="w-full px-3 py-2 rounded-xl bg-purple-950 border border-yellow-500/30 text-xs text-white"
-              />
-              <input
-                type="text"
-                value={nuevaFotoTitulo}
-                onChange={(e) => setNuevaFotoTitulo(e.target.value)}
-                placeholder="Título o pie de foto (opcional)"
-                className="w-full px-3 py-2 rounded-xl bg-purple-950 border border-yellow-500/30 text-xs text-white"
-              />
-              <button
-                type="button"
-                onClick={agregarFotoGaleria}
-                className="w-full py-2.5 rounded-xl bg-teal-500/20 border border-teal-400/45 text-teal-200 hover:bg-teal-500/30 text-xs font-bold uppercase flex items-center justify-center gap-1.5"
-              >
-                <Plus className="w-4 h-4" />
-                Sumar esta foto
-              </button>
-            </div>
-          </div>
-
-          {/* Lista ordenada de fotos del carrusel */}
-          <div className="space-y-2.5 max-h-[480px] overflow-y-auto pr-1">
-            {(form.galeria || []).map((f, index) => (
-              <div
-                key={f.id || index}
-                className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl bg-purple-950/75 border border-purple-500/25"
-              >
-                <span className="text-[11px] font-mono text-yellow-300 w-6 text-center shrink-0">
-                  #{index + 1}
-                </span>
-                <PreviewImg
-                  src={f.url}
-                  alt={f.titulo || 'Foto'}
-                  className="w-20 h-14 rounded-lg border border-yellow-400/35 shrink-0"
+              <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-purple-950/80 border border-yellow-500/35 text-xs font-semibold text-yellow-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.galeriaConfig?.activo !== false}
+                  onChange={(e) =>
+                    updateForm({
+                      ...form,
+                      galeriaConfig: {
+                        ...(form.galeriaConfig || {}),
+                        activo: e.target.checked,
+                      },
+                    })
+                  }
+                  className="accent-yellow-400 w-4 h-4"
                 />
-                <div className="flex-1 grid sm:grid-cols-2 gap-2">
-                  <input
-                    type="text"
-                    value={f.url}
-                    onChange={(e) => actualizarFotoGaleria(f.id, 'url', e.target.value)}
-                    onBlur={(e) =>
-                      actualizarFotoGaleria(f.id, 'url', normalizeImgurUrl(e.target.value))
-                    }
-                    className="px-2.5 py-1.5 rounded-lg bg-purple-900/60 border border-yellow-500/20 text-xs text-white"
-                  />
-                  <input
-                    type="text"
-                    value={f.titulo || ''}
-                    onChange={(e) => actualizarFotoGaleria(f.id, 'titulo', e.target.value)}
-                    placeholder="Pie de foto (opcional)"
-                    className="px-2.5 py-1.5 rounded-lg bg-purple-900/60 border border-yellow-500/20 text-xs text-purple-100"
-                  />
-                </div>
-                <div className="flex items-center gap-1 shrink-0 justify-end">
-                  <button
-                    type="button"
-                    onClick={() => moverFotoGaleria(index, -1)}
-                    disabled={index === 0}
-                    className="p-1.5 text-yellow-200 hover:bg-purple-800 rounded-lg disabled:opacity-30"
-                    title="Subir"
-                  >
-                    <ChevronUp className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => moverFotoGaleria(index, 1)}
-                    disabled={index === (form.galeria || []).length - 1}
-                    className="p-1.5 text-yellow-200 hover:bg-purple-800 rounded-lg disabled:opacity-30"
-                    title="Bajar"
-                  >
-                    <ChevronDown className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => eliminarFotoGaleria(f.id)}
-                    className="p-1.5 text-rose-300 hover:bg-rose-500/20 rounded-lg"
-                    title="Eliminar foto"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            ))}
+                Mostrar carrusel en Inicio
+              </label>
+            </div>
 
-            {(form.galeria || []).length === 0 && (
-              <div className="p-8 rounded-xl border border-dashed border-yellow-500/30 text-center text-xs text-purple-200/75">
-                Aún no hay fotos en el carrusel. Pega tus 20+ enlaces de Imgur arriba y presiona <b>"Agregar todos los enlaces al carrusel"</b>.
+            {/* Fila 1: Título, Efecto, Tiempo y Ubicación */}
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label className="text-xs text-yellow-200 font-semibold block mb-1.5">
+                  Título del Carrusel
+                </label>
+                <input
+                  type="text"
+                  value={form.galeriaConfig?.titulo ?? 'Galería Fotográfica Oficial'}
+                  onChange={(e) =>
+                    updateForm({
+                      ...form,
+                      galeriaConfig: {
+                        ...(form.galeriaConfig || {}),
+                        titulo: e.target.value,
+                      },
+                    })
+                  }
+                  placeholder="Galería Fotográfica Oficial"
+                  className="w-full px-3 py-2 rounded-xl bg-purple-950/90 border border-yellow-500/30 text-xs text-white"
+                />
               </div>
-            )}
+
+              <div>
+                <label className="text-xs text-yellow-200 font-semibold block mb-1.5">
+                  Efecto entre foto y foto
+                </label>
+                <select
+                  value={form.galeriaConfig?.efecto || 'desvanecer'}
+                  onChange={(e) =>
+                    updateForm({
+                      ...form,
+                      galeriaConfig: {
+                        ...(form.galeriaConfig || {}),
+                        efecto: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-purple-950/90 border border-yellow-500/30 text-xs text-white"
+                >
+                  <option value="desvanecer">Desvanecimiento suave (Fade)</option>
+                  <option value="deslizar">Deslizamiento lateral (Slide)</option>
+                  <option value="zoom">Zoom cinematográfico</option>
+                  <option value="voltear">Giro elegante 3D</option>
+                  <option value="ninguno">Cambio instantáneo</option>
+                </select>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-xs mb-1.5">
+                  <label className="text-yellow-200 font-semibold">Tiempo entre fotos</label>
+                  <span className="font-mono text-teal-300 font-bold">
+                    {form.galeriaConfig?.intervaloSeg ?? 5} seg
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="2"
+                  max="15"
+                  step="1"
+                  value={form.galeriaConfig?.intervaloSeg ?? 5}
+                  onChange={(e) =>
+                    updateForm({
+                      ...form,
+                      galeriaConfig: {
+                        ...(form.galeriaConfig || {}),
+                        intervaloSeg: Number(e.target.value),
+                      },
+                    })
+                  }
+                  className="w-full accent-yellow-400 mt-1.5"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs text-yellow-200 font-semibold block mb-1.5">
+                  Ubicación en Inicio
+                </label>
+                <select
+                  value={form.galeriaConfig?.ubicacion || 'abajo'}
+                  onChange={(e) =>
+                    updateForm({
+                      ...form,
+                      galeriaConfig: {
+                        ...(form.galeriaConfig || {}),
+                        ubicacion: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-3 py-2 rounded-xl bg-purple-950/90 border border-yellow-500/30 text-xs text-white"
+                >
+                  <option value="arriba">Arriba (debajo de la portada)</option>
+                  <option value="abajo">Abajo (debajo de las 3 tarjetas)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Fila 2: Transparencias, Encuadre y Tamaño */}
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-yellow-500/20">
+              <div className="p-3 rounded-xl bg-purple-950/70 border border-yellow-500/25">
+                <div className="flex items-center justify-between text-[11px] text-purple-200 mb-1.5">
+                  <span className="font-semibold text-yellow-200">Opacidad del marco</span>
+                  <span className="font-mono text-teal-300">
+                    {Math.round((form.galeriaConfig?.opacidadMarco ?? 0.78) * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={form.galeriaConfig?.opacidadMarco ?? 0.78}
+                  onChange={(e) =>
+                    updateForm({
+                      ...form,
+                      galeriaConfig: {
+                        ...(form.galeriaConfig || {}),
+                        opacidadMarco: parseFloat(e.target.value),
+                      },
+                    })
+                  }
+                  className="w-full accent-yellow-400"
+                />
+                <p className="text-[10px] text-purple-300/75 mt-1">
+                  0% = marco transparente sobre el fondo
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-purple-950/70 border border-yellow-500/25">
+                <div className="flex items-center justify-between text-[11px] text-purple-200 mb-1.5">
+                  <span className="font-semibold text-yellow-200">Opacidad de la foto</span>
+                  <span className="font-mono text-teal-300">
+                    {Math.round((form.galeriaConfig?.opacidadFoto ?? 1) * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min="0.4"
+                  max="1"
+                  step="0.05"
+                  value={form.galeriaConfig?.opacidadFoto ?? 1}
+                  onChange={(e) =>
+                    updateForm({
+                      ...form,
+                      galeriaConfig: {
+                        ...(form.galeriaConfig || {}),
+                        opacidadFoto: parseFloat(e.target.value),
+                      },
+                    })
+                  }
+                  className="w-full accent-yellow-400"
+                />
+                <p className="text-[10px] text-purple-300/75 mt-1">
+                  100% = foto totalmente nítida
+                </p>
+              </div>
+
+              <div className="p-3 rounded-xl bg-purple-950/70 border border-yellow-500/25">
+                <label className="text-[11px] font-semibold text-yellow-200 block mb-1.5">
+                  Encuadre de fotografías
+                </label>
+                <select
+                  value={form.galeriaConfig?.ajuste || 'contain'}
+                  onChange={(e) =>
+                    updateForm({
+                      ...form,
+                      galeriaConfig: {
+                        ...(form.galeriaConfig || {}),
+                        ajuste: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
+                >
+                  <option value="contain">Completa sin recortes (recomendado)</option>
+                  <option value="cover">Llenar todo el marco (recorta bordes)</option>
+                </select>
+              </div>
+
+              <div className="p-3 rounded-xl bg-purple-950/70 border border-yellow-500/25">
+                <label className="text-[11px] font-semibold text-yellow-200 block mb-1.5">
+                  Altura del carrusel
+                </label>
+                <select
+                  value={form.galeriaConfig?.altura || 'media'}
+                  onChange={(e) =>
+                    updateForm({
+                      ...form,
+                      galeriaConfig: {
+                        ...(form.galeriaConfig || {}),
+                        altura: e.target.value,
+                      },
+                    })
+                  }
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-purple-950 border border-yellow-500/30 text-xs text-white"
+                >
+                  <option value="compacta">Compacta</option>
+                  <option value="media">Media (equilibrada)</option>
+                  <option value="grande">Grande (destacada)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Fila 3: Interruptores rápidos */}
+            <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+              {[
+                { key: 'autoPlay', label: 'Avance automático' },
+                { key: 'fondoDifuminado', label: 'Fondo difuminado' },
+                { key: 'mostrarMiniaturas', label: 'Tira de miniaturas' },
+                { key: 'mostrarControles', label: 'Flechas y contador' },
+                { key: 'bordeDorado', label: 'Borde dorado' },
+              ].map((opt) => (
+                <label
+                  key={opt.key}
+                  className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-purple-950/70 border border-purple-500/25 text-purple-100 cursor-pointer"
+                >
+                  <span>{opt.label}</span>
+                  <input
+                    type="checkbox"
+                    checked={form.galeriaConfig?.[opt.key] !== false}
+                    onChange={(e) =>
+                      updateForm({
+                        ...form,
+                        galeriaConfig: {
+                          ...(form.galeriaConfig || {}),
+                          [opt.key]: e.target.checked,
+                        },
+                      })
+                    }
+                    className="accent-teal-400 w-4 h-4 shrink-0"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+
+          {/* ADMINISTRACIÓN DE FOTOS DEL CARRUSEL */}
+          <div className="glass-morado rounded-2xl p-6 space-y-6">
+            <div>
+              <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
+                <Camera className="w-5 h-5 text-teal-300" />
+                Fotos del Carrusel ({(form.galeria || []).length} fotos cargadas)
+              </h3>
+              <p className="text-xs text-purple-200/80 mt-0.5">
+                Usa enlaces directos de Imgur (<code>https://i.imgur.com/...</code>) para mantener la página rapidísima en celulares y computadora.
+              </p>
+            </div>
+
+            <div className="grid lg:grid-cols-2 gap-5">
+              <div className="p-4 rounded-2xl bg-purple-950/75 border border-teal-400/35 space-y-3">
+                <label className="text-xs font-bold uppercase tracking-wider text-teal-300 block">
+                  Carga rápida masiva (pega 20+ enlaces, uno por línea)
+                </label>
+                <textarea
+                  rows={5}
+                  value={bulkUrlsText}
+                  onChange={(e) => setBulkUrlsText(e.target.value)}
+                  placeholder={'https://i.imgur.com/foto1.jpg\nhttps://i.imgur.com/foto2.jpg\nhttps://i.imgur.com/foto3.jpg'}
+                  className="w-full px-3 py-2 rounded-xl bg-purple-950 border border-teal-400/30 text-xs text-white font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={agregarFotosMasivas}
+                  className="btn-dorado w-full py-2.5 rounded-xl text-xs uppercase flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  Agregar todos los enlaces al carrusel
+                </button>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-purple-950/75 border border-yellow-500/30 space-y-3">
+                <label className="text-xs font-bold uppercase tracking-wider text-yellow-300 block">
+                  Agregar una foto con descripción
+                </label>
+                <input
+                  type="text"
+                  value={nuevaFotoUrl}
+                  onChange={(e) => setNuevaFotoUrl(e.target.value)}
+                  placeholder="https://i.imgur.com/ejemplo.jpg"
+                  className="w-full px-3 py-2 rounded-xl bg-purple-950 border border-yellow-500/30 text-xs text-white"
+                />
+                <input
+                  type="text"
+                  value={nuevaFotoTitulo}
+                  onChange={(e) => setNuevaFotoTitulo(e.target.value)}
+                  placeholder="Título o pie de foto (opcional)"
+                  className="w-full px-3 py-2 rounded-xl bg-purple-950 border border-yellow-500/30 text-xs text-white"
+                />
+                <button
+                  type="button"
+                  onClick={agregarFotoGaleria}
+                  className="w-full py-2.5 rounded-xl bg-teal-500/20 border border-teal-400/45 text-teal-200 hover:bg-teal-500/30 text-xs font-bold uppercase flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  Sumar esta foto
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-2.5 max-h-[480px] overflow-y-auto pr-1">
+              {(form.galeria || []).map((f, index) => (
+                <div
+                  key={f.id || index}
+                  className="flex flex-col sm:flex-row sm:items-center gap-3 p-3 rounded-xl bg-purple-950/75 border border-purple-500/25"
+                >
+                  <span className="text-[11px] font-mono text-yellow-300 w-6 text-center shrink-0">
+                    #{index + 1}
+                  </span>
+                  <PreviewImg
+                    src={f.url}
+                    alt={f.titulo || 'Foto'}
+                    className="w-20 h-14 rounded-lg border border-yellow-400/35 shrink-0"
+                  />
+                  <div className="flex-1 grid sm:grid-cols-2 gap-2">
+                    <input
+                      type="text"
+                      value={f.url}
+                      onChange={(e) => actualizarFotoGaleria(f.id, 'url', e.target.value)}
+                      onBlur={(e) =>
+                        actualizarFotoGaleria(f.id, 'url', normalizeImgurUrl(e.target.value))
+                      }
+                      className="px-2.5 py-1.5 rounded-lg bg-purple-900/60 border border-yellow-500/20 text-xs text-white"
+                    />
+                    <input
+                      type="text"
+                      value={f.titulo || ''}
+                      onChange={(e) => actualizarFotoGaleria(f.id, 'titulo', e.target.value)}
+                      placeholder="Pie de foto (opcional)"
+                      className="px-2.5 py-1.5 rounded-lg bg-purple-900/60 border border-yellow-500/20 text-xs text-purple-100"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0 justify-end">
+                    <button
+                      type="button"
+                      onClick={() => moverFotoGaleria(index, -1)}
+                      disabled={index === 0}
+                      className="p-1.5 text-yellow-200 hover:bg-purple-800 rounded-lg disabled:opacity-30"
+                      title="Subir"
+                    >
+                      <ChevronUp className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moverFotoGaleria(index, 1)}
+                      disabled={index === (form.galeria || []).length - 1}
+                      className="p-1.5 text-yellow-200 hover:bg-purple-800 rounded-lg disabled:opacity-30"
+                      title="Bajar"
+                    >
+                      <ChevronDown className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => eliminarFotoGaleria(f.id)}
+                      className="p-1.5 text-rose-300 hover:bg-rose-500/20 rounded-lg"
+                      title="Eliminar foto"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {(form.galeria || []).length === 0 && (
+                <div className="p-8 rounded-xl border border-dashed border-yellow-500/30 text-center text-xs text-purple-200/75">
+                  Aún no hay fotos en el carrusel. Pega tus 20+ enlaces de Imgur arriba y presiona <b>"Agregar todos los enlaces al carrusel"</b>.
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

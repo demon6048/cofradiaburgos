@@ -72,6 +72,10 @@ function mergeWithDefaults(partial = {}) {
     galeria: Array.isArray(partial.galeria)
       ? partial.galeria
       : DEFAULT_CUADRILLA_CONFIG.galeria || [],
+    galeriaConfig: {
+      ...(DEFAULT_CUADRILLA_CONFIG.galeriaConfig || {}),
+      ...(partial.galeriaConfig || {}),
+    },
     adminPin: securePin,
     dataRevision: Number(partial.dataRevision) || 0,
     creador: mergedCreador,
@@ -323,6 +327,10 @@ export async function saveCuadrillaDataCloud(data, options = {}) {
     const payload = {
       ...data,
       galeria: Array.isArray(data.galeria) ? data.galeria : [],
+      galeriaConfig: {
+        ...(DEFAULT_CUADRILLA_CONFIG.galeriaConfig || {}),
+        ...(data.galeriaConfig || {}),
+      },
       adminPin: safePin,
       media: cleanMedia,
       dataRevision: nextRevision,

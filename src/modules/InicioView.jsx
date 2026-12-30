@@ -30,8 +30,10 @@ export default function InicioView({ data, onNavigate }) {
     return () => clearInterval(id);
   }, [data.fechaInicioBaile]);
 
+  const carruselArriba = data.galeriaConfig?.ubicacion === 'arriba';
+
   return (
-    <div className="pb-12">
+    <div className="pb-12 overflow-x-clip">
       <section className="relative min-h-[82vh] flex items-center">
         <div className="relative z-10 max-w-6xl mx-auto px-6 sm:px-10 py-14 w-full grid lg:grid-cols-12 gap-10 items-center">
           <div className="lg:col-span-7 text-center lg:text-left">
@@ -112,7 +114,15 @@ export default function InicioView({ data, onNavigate }) {
         </div>
       </section>
 
-      <section className="max-w-6xl mx-auto px-6 sm:px-10 mt-6 grid md:grid-cols-3 gap-6">
+      {carruselArriba && (
+        <GaleriaCarrusel
+          fotos={data.galeria}
+          config={data.galeriaConfig}
+          defaultTitulo={'Galería ' + data.nombre}
+        />
+      )}
+
+      <section className="max-w-6xl mx-auto px-6 sm:px-10 mt-10 grid md:grid-cols-3 gap-6">
         {[
           {
             title: 'Programa Oficial ' + data.anioFestividad,
@@ -155,11 +165,13 @@ export default function InicioView({ data, onNavigate }) {
         })}
       </section>
 
-      {/* Carrusel de Fotos Responsive (Web y Celular) */}
-      <GaleriaCarrusel
-        fotos={data.galeria}
-        titulo={'Galería ' + data.nombre}
-      />
+      {!carruselArriba && (
+        <GaleriaCarrusel
+          fotos={data.galeria}
+          config={data.galeriaConfig}
+          defaultTitulo={'Galería ' + data.nombre}
+        />
+      )}
     </div>
   );
 }
