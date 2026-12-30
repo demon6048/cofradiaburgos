@@ -1,9 +1,17 @@
-import { doc, getDoc, onSnapshot, serverTimestamp, setDoc } from 'firebase/firestore';
+import {
+  doc,
+  getDoc,
+  getDocFromServer,
+  onSnapshot,
+  serverTimestamp,
+  setDoc,
+} from 'firebase/firestore';
 import { DEFAULT_CUADRILLA_CONFIG } from '../config/cuadrillaConfig';
 import { db, IS_FIREBASE_READY, PORTAL_ID } from '../config/firebaseConfig';
 
-const STORAGE_KEY = 'cuadrilla_burgos_data_v6';
+const STORAGE_KEY = 'cuadrilla_burgos_data_v7';
 const CLOUD_ASSET_MARKER = '__CLOUD_ASSET__';
+const DEFAULT_SECURE_PIN = '@burgos2027@';
 const MEDIA_KEYS = [
   'logoUrl',
   'heroBgUrl',
@@ -50,15 +58,20 @@ function mergeWithDefaults(partial = {}) {
     ...(partial.creador || {}),
   };
 
-  // Reemplazar automáticamente si quedó guardado el número de prueba anterior
   if (!mergedCreador.whatsapp || mergedCreador.whatsapp === '51900000000') {
     mergedCreador.whatsapp = '51989631010';
     mergedCreador.telefonoVisible = '+51 989 631 010';
   }
 
+  // Migración forzosa de la contraseña antigua "2027" a la nueva clave segura
+  const rawPin = partial.adminPin;
+  const securePin = !rawPin || rawPin === '2027' ? DEFAULT_SECURE_PIN : rawPin;
+
   return {
     ...DEFAULT_CUADRILLA_CONFIG,
     ...partial,
+    adminPin: securePin,
+    dataRevision: Number(partial.dataRevision) || 0,
     creador: mergedCreador,
     media: mergedMedia,
     theme: { ...DEFAULT_CUADRILLA_CONFIG.theme, ...(partial.theme || {}) },
@@ -68,11 +81,11 @@ function mergeWithDefaults(partial = {}) {
 export function loadCuadrillaData() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_CUADRILLA_CONFIG;
+    if (!raw) return mergeWithDefaults({});
     return mergeWithDefaults(JSON.parse(raw));
   } catch (err) {
     console.warn('No se pudo leer caché local, usando base:', err);
-    return DEFAULT_CUADRILLA_CONFIG;
+    return mergeWithDefaults({});
   }
 }
 
@@ -80,17 +93,19 @@ export function saveCuadrillaDataLocal(data) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
   } catch (err) {
-    console.warn('Caché local llena (se mantiene respaldo en Firebase):', err.message);
+    console.warn('Caché local llena (los datos oficiales están en Firebase):', err.message);
   }
 }
 
-async function resolveCloudAssets(mergedData) {
+async function resolveCloudAssets(mergedData, preferServer = false) {
   const media = { ...mergedData.media };
   const tasks = MEDIA_KEYS.map(async (key) => {
     if (media[key] === CLOUD_ASSET_MARKER) {
       try {
         const assetRef = doc(db, 'portales_assets', PORTAL_ID + '_' + key);
-        const assetSnap = await getDoc(assetRef);
+        const assetSnap = preferServer
+          ? await getDocFromServer(assetRef).catch(() => getDoc(assetRef))
+          : await getDoc(assetRef);
         if (assetSnap.exists() && assetSnap.data().dataUrl) {
           media[key] = assetSnap.data().dataUrl;
         } else {
@@ -107,38 +122,125 @@ async function resolveCloudAssets(mergedData) {
   return { ...mergedData, media };
 }
 
+// Lectura directa desde el SERVIDOR de Firebase (nunca caché vieja) para el Panel de Control
+export async function fetchCuadrillaFromServer() {
+  if (!IS_FIREBASE_READY) {
+    return {
+      ok: false,
+      error: 'Firebase no está configurado en este proyecto.',
+    };
+  }
+
+  try {
+    const portalRef = doc(db, 'portales', PORTAL_ID);
+    const snap = await getDocFromServer(portalRef);
+
+    if (!snap.exists()) {
+      const initial = mergeWithDefaults({ dataRevision: 1 });
+      return {
+        ok: true,
+        existsOnServer: false,
+        revision: 0,
+        data: initial,
+      };
+    }
+
+    const merged = mergeWithDefaults(snap.data());
+    const resolved = await resolveCloudAssets(merged, true);
+    saveCuadrillaDataLocal(resolved);
+
+    return {
+      ok: true,
+      existsOnServer: true,
+      revision: Number(resolved.dataRevision) || 0,
+      data: resolved,
+    };
+  } catch (err) {
+    console.error('Error leyendo servidor Firebase:', err);
+    if (err.code === 'permission-denied') {
+      return {
+        ok: false,
+        error:
+          'Permiso denegado en Firestore. Revisa en Firebase Console que las Reglas no hayan vencido.',
+      };
+    }
+    return {
+      ok: false,
+      error:
+        'No se pudo conectar al servidor de Firebase (' +
+        (err.code || err.message) +
+        '). Verifica tu conexión a internet.',
+    };
+  }
+}
+
 export function subscribeCuadrillaCloud(onData, onStatus) {
   if (!IS_FIREBASE_READY) {
     onStatus?.({ state: 'local', message: 'Modo local (Firebase no configurado)' });
     return () => {};
   }
 
-  onStatus?.({ state: 'conectando', message: 'Conectando a Firebase...' });
+  onStatus?.({ state: 'conectando', message: 'Conectando al servidor Firebase...' });
   const portalRef = doc(db, 'portales', PORTAL_ID);
+  let seedingInProgress = false;
 
   return onSnapshot(
     portalRef,
+    { includeMetadataChanges: true },
     async (snap) => {
       try {
+        const isFromCache = Boolean(snap.metadata?.fromCache);
+
+        // PROTECCIÓN CRÍTICA: si viene de caché y no existe, JAMÁS sobrescribir con defaults
         if (!snap.exists()) {
-          await saveCuadrillaDataCloud(DEFAULT_CUADRILLA_CONFIG);
-          onData(DEFAULT_CUADRILLA_CONFIG);
-          onStatus?.({
-            state: 'conectado',
-            message: 'Firebase conectado (base inicial creada)',
-          });
+          if (isFromCache) {
+            onStatus?.({
+              state: 'conectando',
+              message: 'Esperando respuesta real del servidor Firebase...',
+            });
+            return;
+          }
+
+          if (!seedingInProgress) {
+            seedingInProgress = true;
+            try {
+              const serverCheck = await getDocFromServer(portalRef);
+              if (!serverCheck.exists()) {
+                const seed = mergeWithDefaults({ dataRevision: 1 });
+                await saveCuadrillaDataCloud(seed, {
+                  expectedRevision: 0,
+                  forceOverwrite: true,
+                });
+                onData(seed);
+                onStatus?.({
+                  state: 'conectado',
+                  message: 'Servidor Firebase conectado (base inicial creada)',
+                });
+              }
+            } finally {
+              seedingInProgress = false;
+            }
+          }
           return;
         }
 
-        const rawCloud = snap.data();
-        const merged = mergeWithDefaults(rawCloud);
-        const resolved = await resolveCloudAssets(merged);
+        const merged = mergeWithDefaults(snap.data());
+        const resolved = await resolveCloudAssets(merged, !isFromCache);
         saveCuadrillaDataLocal(resolved);
         onData(resolved);
-        onStatus?.({
-          state: 'conectado',
-          message: 'Sincronizado en tiempo real con Firebase',
-        });
+
+        if (isFromCache) {
+          onStatus?.({
+            state: 'conectando',
+            message: 'Mostrando copia local, verificando servidor Firebase...',
+          });
+        } else {
+          onStatus?.({
+            state: 'conectado',
+            message:
+              'Sincronizado con Firebase (Rev. #' + (resolved.dataRevision || 1) + ')',
+          });
+        }
       } catch (err) {
         console.error('Error procesando snapshot de Firebase:', err);
         onStatus?.({
@@ -160,14 +262,45 @@ export function subscribeCuadrillaCloud(onData, onStatus) {
   );
 }
 
-export async function saveCuadrillaDataCloud(data) {
-  saveCuadrillaDataLocal(data);
+// Guardado BLINDADO: revisa versión en servidor, guarda y verifica con relectura real del servidor
+export async function saveCuadrillaDataCloud(data, options = {}) {
+  const { expectedRevision = null, forceOverwrite = false } = options;
 
   if (!IS_FIREBASE_READY) {
-    return { ok: true, mode: 'local' };
+    return {
+      ok: false,
+      error: 'Firebase no está configurado. No se guardó en la nube.',
+    };
   }
 
   try {
+    const portalRef = doc(db, 'portales', PORTAL_ID);
+
+    // 1. CANDADO ANTI-SOBRESCRITURA: consultar versión actual directo al servidor antes de escribir
+    const currentServerSnap = await getDocFromServer(portalRef);
+    const serverRevision = currentServerSnap.exists()
+      ? Number(currentServerSnap.data().dataRevision) || 0
+      : 0;
+
+    if (
+      !forceOverwrite &&
+      typeof expectedRevision === 'number' &&
+      serverRevision > expectedRevision
+    ) {
+      return {
+        ok: false,
+        conflict: true,
+        serverRevision,
+        error:
+          'CANDADO ACTIVADO: Otra persona guardó cambios más recientes en la nube (Rev. #' +
+          serverRevision +
+          ' vs tu copia Rev. #' +
+          expectedRevision +
+          '). Pulsa "Sincronizar desde Nube" para cargar lo último y no borrar su trabajo.',
+      };
+    }
+
+    // 2. Guardar imágenes base64 en documentos propios
     const cleanMedia = { ...(data.media || {}) };
     const assetWrites = [];
 
@@ -178,7 +311,7 @@ export async function saveCuadrillaDataCloud(data) {
           return {
             ok: false,
             error:
-              'Una imagen supera el límite seguro de Firestore. Sube una imagen más ligera o usa una URL.',
+              'Una imagen supera el límite seguro de Firestore. Sube una imagen más ligera o usa un enlace Imgur.',
           };
         }
         const assetRef = doc(db, 'portales_assets', PORTAL_ID + '_' + key);
@@ -198,33 +331,69 @@ export async function saveCuadrillaDataCloud(data) {
       await Promise.all(assetWrites);
     }
 
-    const portalRef = doc(db, 'portales', PORTAL_ID);
+    // 3. Escribir documento principal con nuevo número de revisión
+    const nextRevision = serverRevision + 1;
+    const savedAtIso = new Date().toISOString();
+    const safePin =
+      !data.adminPin || data.adminPin === '2027' ? DEFAULT_SECURE_PIN : data.adminPin;
+
     const payload = {
       ...data,
+      adminPin: safePin,
       media: cleanMedia,
+      dataRevision: nextRevision,
+      lastSavedIso: savedAtIso,
       updatedAt: serverTimestamp(),
     };
 
     await setDoc(portalRef, payload, { merge: true });
-    return { ok: true, mode: 'firebase' };
+
+    // 4. VERIFICACIÓN REAL CONTRA EL SERVIDOR (garantiza que quedó grabado en la base de datos)
+    const verifySnap = await getDocFromServer(portalRef);
+    const verifiedRev = verifySnap.exists()
+      ? Number(verifySnap.data().dataRevision) || 0
+      : -1;
+
+    if (!verifySnap.exists() || verifiedRev !== nextRevision) {
+      return {
+        ok: false,
+        error:
+          'Firebase no confirmó la escritura en el servidor. Revisa tu conexión e intenta guardar nuevamente.',
+      };
+    }
+
+    const updatedLocal = {
+      ...data,
+      adminPin: safePin,
+      dataRevision: nextRevision,
+      lastSavedIso: savedAtIso,
+    };
+    saveCuadrillaDataLocal(updatedLocal);
+
+    return {
+      ok: true,
+      mode: 'firebase',
+      verified: true,
+      revision: nextRevision,
+      savedAt: new Date().toLocaleTimeString('es-PE', { hour12: false }),
+      danzantesCount: (data.danzantes || []).length,
+      mayordomiaCount: (data.mayordomia || []).length,
+    };
   } catch (err) {
     console.error('Error guardando en Firebase:', err);
     if (err.code === 'permission-denied') {
       return {
         ok: false,
         error:
-          'Firebase rechazó la escritura (permission-denied). Actualiza las Reglas de Firestore en Firebase Console.',
+          'Firebase rechazó la escritura (permission-denied). Revisa las Reglas de Firestore en Firebase Console.',
       };
     }
     return {
       ok: false,
-      error: 'Error al guardar en Firebase: ' + (err.message || err.code),
+      error:
+        'No se pudo guardar en el servidor de Firebase (' +
+        (err.code || err.message) +
+        '). Verifica tu internet.',
     };
   }
-}
-
-export async function resetCuadrillaDataCloud() {
-  localStorage.removeItem(STORAGE_KEY);
-  const res = await saveCuadrillaDataCloud(DEFAULT_CUADRILLA_CONFIG);
-  return { data: DEFAULT_CUADRILLA_CONFIG, res };
 }

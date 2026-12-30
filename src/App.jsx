@@ -3,7 +3,6 @@ import {
   loadCuadrillaData,
   subscribeCuadrillaCloud,
   saveCuadrillaDataCloud,
-  resetCuadrillaDataCloud,
 } from './services/storageService';
 import Preloader from './ui/Preloader';
 import Navbar from './ui/Navbar';
@@ -24,12 +23,12 @@ export default function App() {
   const [data, setData] = useState(() => loadCuadrillaData());
   const [cloudStatus, setCloudStatus] = useState({
     state: 'conectando',
-    message: 'Conectando a Firebase...',
+    message: 'Conectando al servidor Firebase...',
   });
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('inicio');
 
-  // Audio persistente de Adoración (sigue sonando cuando se abre el telón)
+  // Audio persistente de Adoración (una sola reproducción, sin loop)
   const audioRef = useRef(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [audioError, setAudioError] = useState(false);
@@ -98,7 +97,6 @@ export default function App() {
     probe.src = logo;
   }, [data.media?.logoUrl]);
 
-  // Iniciar música sincronizada al gesto del usuario en el telón de precarga
   const iniciarMusicaAdoracion = () => {
     const el = audioRef.current;
     if (!el) return;
@@ -126,15 +124,15 @@ export default function App() {
     }
   };
 
-  const handleSave = async (nextData) => {
-    setData(nextData);
-    return await saveCuadrillaDataCloud(nextData);
-  };
-
-  const handleReset = async () => {
-    const { data: base, res } = await resetCuadrillaDataCloud();
-    setData(base);
-    return { data: base, res };
+  const handleSave = async (nextData, options = {}) => {
+    const res = await saveCuadrillaDataCloud(nextData, options);
+    if (res && res.ok) {
+      setData({
+        ...nextData,
+        dataRevision: res.revision,
+      });
+    }
+    return res;
   };
 
   const renderView = () => {
@@ -161,7 +159,6 @@ export default function App() {
             data={data}
             cloudStatus={cloudStatus}
             onSave={handleSave}
-            onReset={handleReset}
           />
         );
       default:
@@ -171,20 +168,19 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col relative">
-      {/* Elemento de audio global (no se corta al cerrarse la precarga) */}
       <audio
         ref={audioRef}
         src={musicaSrc}
         preload="auto"
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
-        onError={() => {
-          setIsPlaying(false);
-          setAudioError(true);
-        }}
         onEnded={() => {
           setIsPlaying(false);
           if (audioRef.current) audioRef.current.currentTime = 0;
+        }}
+        onError={() => {
+          setIsPlaying(false);
+          setAudioError(true);
         }}
       />
 

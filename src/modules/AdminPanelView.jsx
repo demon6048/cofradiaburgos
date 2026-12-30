@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Lock,
   Save,
-  RotateCcw,
   Plus,
   Trash2,
   Palette,
@@ -17,18 +16,26 @@ import {
   RefreshCw,
   Layers,
   Sparkles,
-  Music,
   Monitor,
   Smartphone,
   ArrowUpDown,
   Ticket,
+  Music,
+  ShieldCheck,
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { FIREBASE_CONFIG, PORTAL_ID } from '../config/firebaseConfig';
+import { fetchCuadrillaFromServer } from '../services/storageService';
 
 const PRESET_WEB_FONDO = 'https://i.imgur.com/s7kHJWr.png';
 const PRESET_WEB_FRENTE = 'https://i.imgur.com/J8lblxj.png';
 const PRESET_MOVIL_FONDO = 'https://i.imgur.com/zjDAPys.png';
 const PRESET_MOVIL_FRENTE = 'https://i.imgur.com/n1x3onb.png';
+const DEFAULT_SECURE_PIN = '@burgos2027@';
 
 function compressImageFile(file, maxWidth = 1360, quality = 0.78, keepAlpha = false) {
   return new Promise((resolve, reject) => {
@@ -58,12 +65,21 @@ function compressImageFile(file, maxWidth = 1360, quality = 0.78, keepAlpha = fa
   });
 }
 
-export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
+export default function AdminPanelView({ data, cloudStatus, onSave }) {
   const [pinInput, setPinInput] = useState('');
+  const [showLoginPass, setShowLoginPass] = useState(false);
+  const [showConfigPass, setShowConfigPass] = useState(false);
   const [auth, setAuth] = useState(false);
+  const [checkingLogin, setCheckingLogin] = useState(false);
+
   const [tab, setTab] = useState('fondos');
   const [form, setForm] = useState(data);
+  const [loadedRevision, setLoadedRevision] = useState(() => Number(data.dataRevision) || 0);
+  const [serverSynced, setServerSynced] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [lastVerifiedInfo, setLastVerifiedInfo] = useState(null);
+  const [conflictAlert, setConflictAlert] = useState(null);
   const [statusMsg, setStatusMsg] = useState({ type: 'ok', text: '' });
 
   const [nuevoDanzante, setNuevoDanzante] = useState({
@@ -83,50 +99,168 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
   const [diaProgramaIdx, setDiaProgramaIdx] = useState(0);
   const [nuevaAct, setNuevaAct] = useState({ hora: '', titulo: '', lugar: '' });
 
-  const notify = (text, type = 'ok') => {
+  // Avisar si alguien intenta cerrar el navegador con cambios sin guardar en Firebase
+  useEffect(() => {
+    if (!auth || !hasUnsavedChanges) return;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [auth, hasUnsavedChanges]);
+
+  // Detectar si otra computadora guardó una revisión nueva mientras este panel está abierto
+  const liveRevision = Number(data.dataRevision) || 0;
+  const hayNuevaVersionExterna = auth && serverSynced && liveRevision > loadedRevision;
+
+  const notify = (text, type = 'ok', ms = 5500) => {
     setStatusMsg({ type, text });
-    setTimeout(() => setStatusMsg({ type: 'ok', text: '' }), 4500);
+    if (ms > 0) {
+      setTimeout(() => setStatusMsg({ type: 'ok', text: '' }), ms);
+    }
   };
 
-  const handleLogin = (e) => {
+  const updateForm = (updater) => {
+    setForm(updater);
+    setHasUnsavedChanges(true);
+    setConflictAlert(null);
+  };
+
+  // Al iniciar sesión, lee directamente el SERVIDOR de Firebase (candado anti-sobrescritura)
+  const handleLogin = async (e) => {
     e.preventDefault();
-    if (pinInput === (data.adminPin || '2027')) {
-      setAuth(true);
-      setForm(data);
-    } else {
-      notify('PIN incorrecto. (PIN inicial: 2027)', 'error');
+    setCheckingLogin(true);
+    setStatusMsg({ type: 'ok', text: '' });
+
+    const serverRes = await fetchCuadrillaFromServer();
+    setCheckingLogin(false);
+
+    if (!serverRes.ok) {
+      notify(serverRes.error || 'No se pudo verificar el servidor de Firebase.', 'error', 7000);
+      return;
     }
+
+    const expectedPin =
+      !serverRes.data.adminPin || serverRes.data.adminPin === '2027'
+        ? DEFAULT_SECURE_PIN
+        : serverRes.data.adminPin;
+
+    if (pinInput.trim() !== expectedPin) {
+      notify('Contraseña incorrecta.', 'error', 4000);
+      return;
+    }
+
+    setForm(serverRes.data);
+    setLoadedRevision(Number(serverRes.revision) || 0);
+    setServerSynced(true);
+    setHasUnsavedChanges(false);
+    setConflictAlert(null);
+    setAuth(true);
+    setPinInput('');
+    notify(
+      '✔ Conectado al servidor real de Firebase (Rev. #' + (serverRes.revision || 0) + ').',
+      'ok',
+      4000
+    );
   };
 
-  const handleGuardar = async () => {
+  const handleSincronizarDesdeServidor = async () => {
     setSaving(true);
-    const res = await onSave(form);
+    const serverRes = await fetchCuadrillaFromServer();
     setSaving(false);
-    if (res && res.ok === false) {
-      notify(res.error || 'Error guardando en Firebase.', 'error');
-    } else {
+
+    if (!serverRes.ok) {
+      notify(serverRes.error || 'Error al sincronizar desde Firebase.', 'error', 6500);
+      return;
+    }
+
+    setForm(serverRes.data);
+    setLoadedRevision(Number(serverRes.revision) || 0);
+    setServerSynced(true);
+    setHasUnsavedChanges(false);
+    setConflictAlert(null);
+    notify(
+      '✔ Últimos datos descargados directamente del servidor Firebase (Rev. #' +
+        (serverRes.revision || 0) +
+        ').',
+      'ok',
+      5000
+    );
+  };
+
+  const handleGuardar = async (forceOverwrite = false) => {
+    if (!serverSynced) {
       notify(
-        '✔ Guardado en Firebase (' + FIREBASE_CONFIG.projectId + ') y sincronizado al instante.',
-        'ok'
+        'Pulsa "Sincronizar desde Nube" antes de guardar para proteger los datos actuales.',
+        'error',
+        6500
       );
+      return;
     }
+
+    setSaving(true);
+    const res = await onSave(form, {
+      expectedRevision: loadedRevision,
+      forceOverwrite,
+    });
+    setSaving(false);
+
+    if (res && res.conflict) {
+      setConflictAlert(res.error);
+      notify(res.error, 'error', 9000);
+      return;
+    }
+
+    if (!res || res.ok === false) {
+      notify(res?.error || 'Error: Firebase no confirmó el guardado.', 'error', 8000);
+      return;
+    }
+
+    const newRev = Number(res.revision) || loadedRevision + 1;
+    setLoadedRevision(newRev);
+    setForm((prev) => ({ ...prev, dataRevision: newRev }));
+    setHasUnsavedChanges(false);
+    setConflictAlert(null);
+    setLastVerifiedInfo({
+      revision: newRev,
+      savedAt: res.savedAt,
+      danzantes: res.danzantesCount,
+      mayordomia: res.mayordomiaCount,
+    });
+    notify(
+      '✔ VERIFICADO EN SERVIDOR FIREBASE (Rev. #' +
+        newRev +
+        ' • ' +
+        res.savedAt +
+        ' • ' +
+        res.danzantesCount +
+        ' danzantes guardados).',
+      'ok',
+      6500
+    );
   };
 
-  const handleRestaurar = async () => {
-    if (!window.confirm('¿Restaurar el portal a la configuración base del Programa 2027?')) return;
-    setSaving(true);
-    const { data: base, res } = await onReset();
-    setSaving(false);
-    setForm(base);
-    if (res && res.ok === false) {
-      notify(res.error, 'error');
-    } else {
-      notify('Portal restaurado en Firebase a la base oficial 2027.', 'ok');
+  const exportarRespaldoJson = () => {
+    try {
+      const blob = new Blob([JSON.stringify(form, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download =
+        'respaldo-' + (form.id || PORTAL_ID) + '-rev' + loadedRevision + '.json';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      notify('Copia de respaldo descargada en tu PC.', 'ok', 3500);
+    } catch {
+      notify('No se pudo exportar el archivo de respaldo.', 'error');
     }
   };
 
   const aplicarCuatroCapasOficiales = () => {
-    setForm((prev) => ({
+    updateForm((prev) => ({
       ...prev,
       media: {
         ...prev.media,
@@ -140,11 +274,11 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
         particulasDoradas: true,
       },
     }));
-    notify('4 capas oficiales (Web y Celular) cargadas. Presiona "Guardar en Nube".');
+    notify('4 capas oficiales cargadas. Presiona "Guardar en Nube" para confirmar.');
   };
 
   const intercambiarPar = (fondoKey, frenteKey, etiqueta) => {
-    setForm((prev) => ({
+    updateForm((prev) => ({
       ...prev,
       media: {
         ...prev.media,
@@ -152,7 +286,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
         [frenteKey]: prev.media[fondoKey],
       },
     }));
-    notify('Capas intercambiadas en ' + etiqueta + '. Pulsa "Guardar en Nube" para aplicar.');
+    notify('Capas intercambiadas en ' + etiqueta + '. Pulsa "Guardar en Nube".');
   };
 
   const handleImageUpload = async (field, file) => {
@@ -176,7 +310,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
         keepAlpha ? 0.85 : 0.78,
         keepAlpha
       );
-      setForm((prev) => ({
+      updateForm((prev) => ({
         ...prev,
         media: { ...prev.media, [field]: dataUrl },
       }));
@@ -188,10 +322,10 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
 
   const agregarDanzante = () => {
     if (!nuevoDanzante.nombre.trim()) return;
-    setForm({
-      ...form,
-      danzantes: [...form.danzantes, { id: Date.now(), ...nuevoDanzante }],
-    });
+    updateForm((prev) => ({
+      ...prev,
+      danzantes: [...prev.danzantes, { id: Date.now(), ...nuevoDanzante }],
+    }));
     setNuevoDanzante({
       nombre: '',
       rol: 'Pampa',
@@ -201,51 +335,55 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
   };
 
   const actualizarDanzante = (id, key, val) => {
-    setForm({
-      ...form,
-      danzantes: form.danzantes.map((d) => (d.id === id ? { ...d, [key]: val } : d)),
-    });
+    updateForm((prev) => ({
+      ...prev,
+      danzantes: prev.danzantes.map((d) => (d.id === id ? { ...d, [key]: val } : d)),
+    }));
   };
 
   const eliminarDanzante = (id) => {
-    setForm({
-      ...form,
-      danzantes: form.danzantes.filter((d) => d.id !== id),
-    });
+    updateForm((prev) => ({
+      ...prev,
+      danzantes: prev.danzantes.filter((d) => d.id !== id),
+    }));
   };
 
   const agregarMayordomo = () => {
     if (!nuevoMayordomo.nombre.trim()) return;
-    setForm({
-      ...form,
-      mayordomia: [...(form.mayordomia || []), { id: Date.now(), ...nuevoMayordomo }],
-    });
+    updateForm((prev) => ({
+      ...prev,
+      mayordomia: [...(prev.mayordomia || []), { id: Date.now(), ...nuevoMayordomo }],
+    }));
     setNuevoMayordomo({ ...nuevoMayordomo, nombre: '', detalle: '' });
   };
 
   const eliminarMayordomo = (id) => {
-    setForm({
-      ...form,
-      mayordomia: (form.mayordomia || []).filter((m) => m.id !== id),
-    });
+    updateForm((prev) => ({
+      ...prev,
+      mayordomia: (prev.mayordomia || []).filter((m) => m.id !== id),
+    }));
   };
 
   const agregarActividadDia = () => {
     if (!nuevaAct.hora.trim() || !nuevaAct.titulo.trim()) return;
-    const dias = [...(form.programaDias || [])];
-    const target = { ...dias[diaProgramaIdx] };
-    target.actividades = [...(target.actividades || []), { ...nuevaAct }];
-    dias[diaProgramaIdx] = target;
-    setForm({ ...form, programaDias: dias });
+    updateForm((prev) => {
+      const dias = [...(prev.programaDias || [])];
+      const target = { ...dias[diaProgramaIdx] };
+      target.actividades = [...(target.actividades || []), { ...nuevaAct }];
+      dias[diaProgramaIdx] = target;
+      return { ...prev, programaDias: dias };
+    });
     setNuevaAct({ hora: '', titulo: '', lugar: '' });
   };
 
   const eliminarActividadDia = (actIdx) => {
-    const dias = [...(form.programaDias || [])];
-    const target = { ...dias[diaProgramaIdx] };
-    target.actividades = (target.actividades || []).filter((_, i) => i !== actIdx);
-    dias[diaProgramaIdx] = target;
-    setForm({ ...form, programaDias: dias });
+    updateForm((prev) => {
+      const dias = [...(prev.programaDias || [])];
+      const target = { ...dias[diaProgramaIdx] };
+      target.actividades = (target.actividades || []).filter((_, i) => i !== actIdx);
+      dias[diaProgramaIdx] = target;
+      return { ...prev, programaDias: dias };
+    });
   };
 
   const badgeStyle =
@@ -264,7 +402,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
           </div>
           <h2 className="font-festiva text-2xl font-bold text-yellow-300">Panel de Control</h2>
           <p className="text-xs text-purple-200/80 mt-1 mb-4">
-            Administración en la nube • Proyecto: <b>{FIREBASE_CONFIG.projectId}</b>
+            Acceso exclusivo de administración • <b>{FIREBASE_CONFIG.projectId}</b>
           </p>
 
           <div
@@ -281,16 +419,37 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
             <span>{cloudStatus?.message || 'Conectando...'}</span>
           </div>
 
-          <input
-            type="password"
-            value={pinInput}
-            onChange={(e) => setPinInput(e.target.value)}
-            placeholder="Ingresa el PIN (inicial: 2027)"
-            className="w-full px-4 py-3 rounded-xl bg-purple-950/90 border border-yellow-500/35 text-center text-white tracking-widest mb-4 focus:outline-none focus:border-yellow-400"
-          />
-          {statusMsg.text && <p className="text-xs text-rose-300 mb-3">{statusMsg.text}</p>}
-          <button type="submit" className="btn-dorado w-full py-3 rounded-xl text-sm uppercase">
-            Ingresar al Panel
+          <div className="relative mb-4">
+            <input
+              type={showLoginPass ? 'text' : 'password'}
+              value={pinInput}
+              onChange={(e) => setPinInput(e.target.value)}
+              placeholder="Contraseña de administrador"
+              autoComplete="current-password"
+              className="w-full px-4 py-3 pr-11 rounded-xl bg-purple-950/90 border border-yellow-500/35 text-center text-white tracking-wider focus:outline-none focus:border-yellow-400"
+            />
+            <button
+              type="button"
+              onClick={() => setShowLoginPass(!showLoginPass)}
+              className="absolute right-3 top-3 text-purple-300 hover:text-yellow-300"
+              aria-label="Mostrar u ocultar contraseña"
+            >
+              {showLoginPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+
+          {statusMsg.text && (
+            <p className="text-xs text-rose-300 mb-3 bg-rose-500/15 border border-rose-400/30 rounded-lg p-2.5">
+              {statusMsg.text}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={checkingLogin}
+            className="btn-dorado w-full py-3 rounded-xl text-sm uppercase disabled:opacity-60"
+          >
+            {checkingLogin ? 'Verificando servidor Firebase...' : 'Ingresar al Panel'}
           </button>
         </form>
       </section>
@@ -302,7 +461,10 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2 mb-1">
-            <p className="text-xs uppercase tracking-[0.25em] text-teal-300">Modo Administrador</p>
+            <p className="text-xs uppercase tracking-[0.25em] text-teal-300 flex items-center gap-1">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Panel Protegido
+            </p>
             <span
               className={
                 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[11px] ' +
@@ -316,42 +478,123 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
               )}
               {cloudStatus?.message} ({PORTAL_ID})
             </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-yellow-400/40 bg-yellow-400/10 text-yellow-200 text-[11px] font-mono">
+              Copia local: Rev. #{loadedRevision}
+            </span>
           </div>
           <h2 className="font-festiva text-3xl font-bold text-yellow-300">
             Panel de Control — {form.nombre}
           </h2>
         </div>
 
+        {/* Botonera superior SIN botón Restaurar */}
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => {
-              setForm(data);
-              notify('Formulario sincronizado con la última versión en la nube.');
-            }}
-            className="px-3.5 py-2.5 rounded-xl border border-teal-400/40 text-teal-200 text-xs uppercase flex items-center gap-1.5 hover:bg-teal-500/15"
-            title="Recargar datos desde la nube"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Sincronizar
-          </button>
-          <button
-            onClick={handleGuardar}
+            type="button"
+            onClick={handleSincronizarDesdeServidor}
             disabled={saving}
-            className="btn-dorado px-5 py-2.5 rounded-xl text-xs uppercase tracking-wider flex items-center gap-2 disabled:opacity-60"
+            className="px-3.5 py-2.5 rounded-xl border border-teal-400/45 text-teal-200 text-xs uppercase flex items-center gap-1.5 hover:bg-teal-500/15 disabled:opacity-50"
+            title="Descargar últimos datos directamente del servidor Firebase"
+          >
+            <RefreshCw className={'w-3.5 h-3.5 ' + (saving ? 'animate-spin' : '')} />
+            Sincronizar Nube
+          </button>
+
+          <button
+            type="button"
+            onClick={exportarRespaldoJson}
+            className="px-3.5 py-2.5 rounded-xl border border-purple-400/40 text-purple-100 text-xs uppercase flex items-center gap-1.5 hover:border-yellow-400/60 hover:text-yellow-200"
+            title="Descargar copia de seguridad JSON a tu computadora"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Copia PC
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleGuardar(false)}
+            disabled={saving || !serverSynced || cloudStatus?.state === 'error'}
+            className="btn-dorado px-5 py-2.5 rounded-xl text-xs uppercase tracking-wider flex items-center gap-2 disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
-            {saving ? 'Guardando...' : 'Guardar en Nube'}
-          </button>
-          <button
-            onClick={handleRestaurar}
-            disabled={saving}
-            className="px-4 py-2.5 rounded-xl border border-rose-400/50 text-rose-200 text-xs uppercase flex items-center gap-1.5 hover:bg-rose-500/15 disabled:opacity-60"
-          >
-            <RotateCcw className="w-4 h-4" />
-            Restaurar
+            {saving
+              ? 'Verificando en servidor...'
+              : hasUnsavedChanges
+              ? 'Guardar en Nube *'
+              : 'Guardar en Nube'}
           </button>
         </div>
       </div>
+
+      {/* Aviso de cambios pendientes sin guardar */}
+      {hasUnsavedChanges && !conflictAlert && (
+        <div className="p-3.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-100 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3">
+          <span className="flex items-center gap-2 font-medium">
+            <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0" />
+            Tienes cambios pendientes. Presiona <b>"Guardar en Nube"</b> y espera el sello verde de verificación antes de salir.
+          </span>
+          <button
+            type="button"
+            onClick={() => handleGuardar(false)}
+            disabled={saving}
+            className="btn-dorado px-4 py-1.5 rounded-lg text-xs uppercase"
+          >
+            Guardar ahora
+          </button>
+        </div>
+      )}
+
+      {/* Aviso del candado anti-sobrescritura si otra PC guardó primero */}
+      {(hayNuevaVersionExterna || conflictAlert) && (
+        <div className="p-4 rounded-xl bg-rose-500/20 border border-rose-400/60 text-rose-100 text-xs sm:text-sm space-y-2.5">
+          <p className="font-bold flex items-center gap-2 text-rose-200">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            Candado Anti-Sobrescritura Activado
+          </p>
+          <p>
+            {conflictAlert ||
+              'Se detectó que otra persona guardó datos más nuevos en Firebase (Rev. #' +
+                liveRevision +
+                '). Sincroniza primero para no borrar su trabajo.'}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleSincronizarDesdeServidor}
+              className="px-4 py-2 rounded-lg bg-teal-500 hover:bg-teal-400 text-[#11031c] font-bold text-xs uppercase"
+            >
+              Cargar últimos datos de la nube
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  window.confirm(
+                    '¿Seguro que deseas sobrescribir los cambios más recientes que guardó otra persona en la nube?'
+                  )
+                ) {
+                  handleGuardar(true);
+                }
+              }}
+              className="px-4 py-2 rounded-lg border border-rose-300/60 text-rose-100 hover:bg-rose-500/25 text-xs uppercase"
+            >
+              Forzar mi versión
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Sello de verificación real del servidor */}
+      {lastVerifiedInfo && !hasUnsavedChanges && (
+        <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/45 text-emerald-200 text-xs flex flex-wrap items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" />
+          <span>
+            <b>Escritura confirmada en el servidor de Firebase</b> — Rev. #{lastVerifiedInfo.revision}{' '}
+            a las {lastVerifiedInfo.savedAt} ({lastVerifiedInfo.danzantes} danzantes,{' '}
+            {lastVerifiedInfo.mayordomia} mayordomos). Tus datos ya están seguros en la nube.
+          </span>
+        </div>
+      )}
 
       {statusMsg.text && (
         <div
@@ -394,7 +637,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
         })}
       </div>
 
-      {/* TAB 1: CAPAS SEPARADAS WEB Y CELULAR + IDENTIDAD */}
+      {/* TAB 1: CAPAS SEPARADAS WEB Y CELULAR + IDENTIDAD + MÚSICA */}
       {tab === 'fondos' && (
         <div className="space-y-6">
           <div className="glass-morado rounded-2xl p-6 space-y-6">
@@ -487,7 +730,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                             : form.media[field.key] || ''
                         }
                         onChange={(e) =>
-                          setForm({
+                          updateForm({
                             ...form,
                             media: { ...form.media, [field.key]: e.target.value },
                           })
@@ -579,7 +822,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                             : form.media[field.key] || ''
                         }
                         onChange={(e) =>
-                          setForm({
+                          updateForm({
                             ...form,
                             media: { ...form.media, [field.key]: e.target.value },
                           })
@@ -611,7 +854,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                     type="checkbox"
                     checked={form.media.capaFrenteActiva !== false}
                     onChange={(e) =>
-                      setForm({
+                      updateForm({
                         ...form,
                         media: { ...form.media, capaFrenteActiva: e.target.checked },
                       })
@@ -625,7 +868,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                     type="checkbox"
                     checked={form.media.particulasDoradas !== false}
                     onChange={(e) =>
-                      setForm({
+                      updateForm({
                         ...form,
                         media: { ...form.media, particulasDoradas: e.target.checked },
                       })
@@ -652,7 +895,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   step="0.02"
                   value={form.media.pageBgOpacity ?? 0.94}
                   onChange={(e) =>
-                    setForm({
+                    updateForm({
                       ...form,
                       media: { ...form.media, pageBgOpacity: parseFloat(e.target.value) },
                     })
@@ -673,7 +916,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   step="0.02"
                   value={form.media.capaFrenteOpacity ?? 0.98}
                   onChange={(e) =>
-                    setForm({
+                    updateForm({
                       ...form,
                       media: { ...form.media, capaFrenteOpacity: parseFloat(e.target.value) },
                     })
@@ -689,7 +932,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                 <select
                   value={form.media.capaFrenteModo || 'bajo-header'}
                   onChange={(e) =>
-                    setForm({
+                    updateForm({
                       ...form,
                       media: { ...form.media, capaFrenteModo: e.target.value },
                     })
@@ -734,7 +977,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                           : form.media.logoUrl || ''
                       }
                       onChange={(e) =>
-                        setForm({
+                        updateForm({
                           ...form,
                           media: { ...form.media, logoUrl: e.target.value },
                         })
@@ -778,7 +1021,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                           type="color"
                           value={form.theme[c.key]}
                           onChange={(e) =>
-                            setForm({
+                            updateForm({
                               ...form,
                               theme: { ...form.theme, [c.key]: e.target.value },
                             })
@@ -795,17 +1038,17 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
               </div>
             </div>
 
-            {/* Datos institucionales */}
+            {/* Datos institucionales + Clave protegida + Creador */}
             <div className="glass-morado rounded-2xl p-6 space-y-3.5">
               <h3 className="font-festiva text-lg font-bold text-yellow-300">
-                Datos Institucionales
+                Datos Institucionales y Seguridad
               </h3>
               <div>
                 <label className="text-xs text-purple-200 block mb-1">Nombre de la Cuadrilla</label>
                 <input
                   type="text"
                   value={form.nombre}
-                  onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+                  onChange={(e) => updateForm({ ...form, nombre: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
                 />
               </div>
@@ -814,7 +1057,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                 <input
                   type="text"
                   value={form.localInstitucional || ''}
-                  onChange={(e) => setForm({ ...form, localInstitucional: e.target.value })}
+                  onChange={(e) => updateForm({ ...form, localInstitucional: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
                 />
               </div>
@@ -824,7 +1067,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   <input
                     type="text"
                     value={form.anioFestividad}
-                    onChange={(e) => setForm({ ...form, anioFestividad: e.target.value })}
+                    onChange={(e) => updateForm({ ...form, anioFestividad: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
                   />
                 </div>
@@ -833,18 +1076,27 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   <input
                     type="text"
                     value={form.whatsapp}
-                    onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
+                    onChange={(e) => updateForm({ ...form, whatsapp: e.target.value })}
                     className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="text-xs text-purple-200 block mb-1">PIN Admin</label>
-                  <input
-                    type="text"
-                    value={form.adminPin || '2027'}
-                    onChange={(e) => setForm({ ...form, adminPin: e.target.value })}
-                    className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
-                  />
+                  <label className="text-xs text-purple-200 block mb-1">Clave Admin</label>
+                  <div className="relative">
+                    <input
+                      type={showConfigPass ? 'text' : 'password'}
+                      value={form.adminPin || DEFAULT_SECURE_PIN}
+                      onChange={(e) => updateForm({ ...form, adminPin: e.target.value })}
+                      className="w-full px-3 py-2 pr-8 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfigPass(!showConfigPass)}
+                      className="absolute right-2 top-2.5 text-purple-300 hover:text-yellow-300"
+                    >
+                      {showConfigPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                    </button>
+                  </div>
                 </div>
               </div>
               <div>
@@ -856,7 +1108,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   value={form.media.programaPdfUrl || ''}
                   placeholder="https://..."
                   onChange={(e) =>
-                    setForm({
+                    updateForm({
                       ...form,
                       media: { ...form.media, programaPdfUrl: e.target.value },
                     })
@@ -876,7 +1128,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                       type="text"
                       value={form.creador?.nombre || 'J. Vizcarra'}
                       onChange={(e) =>
-                        setForm({
+                        updateForm({
                           ...form,
                           creador: { ...(form.creador || {}), nombre: e.target.value },
                         })
@@ -892,7 +1144,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                       type="text"
                       value={form.creador?.whatsapp || '51989631010'}
                       onChange={(e) =>
-                        setForm({
+                        updateForm({
                           ...form,
                           creador: {
                             ...(form.creador || {}),
@@ -901,7 +1153,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                           },
                         })
                       }
-                      placeholder="51987654321"
+                      placeholder="51989631010"
                       className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-teal-400/35 text-sm"
                     />
                   </div>
@@ -912,9 +1164,12 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   </label>
                   <input
                     type="text"
-                    value={form.creador?.cta || '¿Quieres una web así para tu cuadrilla? Contáctanos aquí'}
+                    value={
+                      form.creador?.cta ||
+                      '¿Quieres una web así para tu cuadrilla? Contáctanos aquí'
+                    }
                     onChange={(e) =>
-                      setForm({
+                      updateForm({
                         ...form,
                         creador: { ...(form.creador || {}), cta: e.target.value },
                       })
@@ -926,7 +1181,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
             </div>
           </div>
 
-          {/* Música de Adoración y Frases de la Precarga Apoteósica */}
+          {/* Música de Adoración y Pantalla de Precarga */}
           <div className="glass-morado rounded-2xl p-6 space-y-4">
             <div>
               <h3 className="font-festiva text-lg font-bold text-yellow-300 flex items-center gap-2">
@@ -934,7 +1189,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                 Música de Adoración y Pantalla de Precarga
               </h3>
               <p className="text-xs text-purple-200/80 mt-0.5">
-                Coloca tu archivo MP3 en <b>public/audio/adoracion.mp3</b> o pega una URL directa de audio (.mp3) y personaliza las 3 frases de entrada.
+                Ruta del audio MP3 (por defecto <b>/audio/adoracion.mp3</b>) y frases ceremoniales de bienvenida.
               </p>
             </div>
 
@@ -945,7 +1200,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   type="text"
                   value={form.media.musicaUrl ?? '/audio/adoracion.mp3'}
                   onChange={(e) =>
-                    setForm({
+                    updateForm({
                       ...form,
                       media: { ...form.media, musicaUrl: e.target.value },
                     })
@@ -961,7 +1216,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   type="text"
                   value={form.media.musicaTitulo ?? 'Adoración al Niño Jesús "Rey Burguitos"'}
                   onChange={(e) =>
-                    setForm({
+                    updateForm({
                       ...form,
                       media: { ...form.media, musicaTitulo: e.target.value },
                     })
@@ -975,10 +1230,10 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                 <input
                   type="number"
                   min="4"
-                  max="20"
+                  max="25"
                   value={form.media.introDuracionSeg ?? 9}
                   onChange={(e) =>
-                    setForm({
+                    updateForm({
                       ...form,
                       media: { ...form.media, introDuracionSeg: Number(e.target.value) || 9 },
                     })
@@ -993,9 +1248,12 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                 <label className="text-xs text-yellow-200 block mb-1">Frase 1 (Inicio / Cadenas)</label>
                 <input
                   type="text"
-                  value={form.media.introFrase1 ?? 'Suenan las cadenas y el repique de la campanilla...'}
+                  value={
+                    form.media.introFrase1 ??
+                    'Suenan las cadenas y el repique de la campanilla...'
+                  }
                   onChange={(e) =>
-                    setForm({
+                    updateForm({
                       ...form,
                       media: { ...form.media, introFrase1: e.target.value },
                     })
@@ -1008,9 +1266,12 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                 <label className="text-xs text-yellow-200 block mb-1">Frase 2 (Adoración)</label>
                 <input
                   type="text"
-                  value={form.media.introFrase2 ?? 'Con profunda fe, hoy adoramos a nuestro...'}
+                  value={
+                    form.media.introFrase2 ??
+                    'Con profunda fe, hoy adoramos a nuestro...'
+                  }
                   onChange={(e) =>
-                    setForm({
+                    updateForm({
                       ...form,
                       media: { ...form.media, introFrase2: e.target.value },
                     })
@@ -1025,7 +1286,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   type="text"
                   value={form.media.introFrase3 ?? 'Niño Jesús "Rey Burguitos"'}
                   onChange={(e) =>
-                    setForm({
+                    updateForm({
                       ...form,
                       media: { ...form.media, introFrase3: e.target.value },
                     })
@@ -1038,7 +1299,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
         </div>
       )}
 
-      {/* TAB 2: 3 MODELOS DE INVITACIÓN (1080 × 1920 PX) */}
+      {/* TAB 2: 3 MODELOS DE INVITACIÓN */}
       {tab === 'invitaciones' && (
         <div className="glass-morado rounded-2xl p-6 space-y-6">
           <div>
@@ -1047,7 +1308,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
               3 Modelos de Tarjeta de Invitación (Estado WhatsApp 1080 × 1920)
             </h3>
             <p className="text-xs text-purple-200/80 mt-0.5">
-              Sube o pega el enlace Imgur de cada diseño. Los visitantes podrán escoger libremente entre estos 3 modelos al crear su invitación.
+              Sube o pega el enlace Imgur de cada diseño. Los visitantes podrán escoger entre estos 3 modelos al crear su invitación.
             </p>
           </div>
 
@@ -1089,7 +1350,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                     type="text"
                     value={form.media[slot.nameKey] ?? slot.defName}
                     onChange={(e) =>
-                      setForm({
+                      updateForm({
                         ...form,
                         media: { ...form.media, [slot.nameKey]: e.target.value },
                       })
@@ -1110,7 +1371,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                         : form.media[slot.urlKey] || ''
                     }
                     onChange={(e) =>
-                      setForm({
+                      updateForm({
                         ...form,
                         media: { ...form.media, [slot.urlKey]: e.target.value },
                       })
@@ -1134,61 +1395,22 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
             ))}
           </div>
 
-          {/* Ajustes por defecto para las invitaciones */}
-          <div className="grid md:grid-cols-3 gap-4 pt-3 border-t border-yellow-500/20">
-            <div>
-              <label className="text-xs font-semibold text-yellow-200 block mb-1.5">
-                Link web oficial impreso en las tarjetas
-              </label>
-              <input
-                type="text"
-                value={form.media.invitacionWebUrl || 'https://cofradiaburgos.vercel.app'}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    media: { ...form.media, invitacionWebUrl: e.target.value },
-                  })
-                }
-                placeholder="https://cofradiaburgos.vercel.app"
-                className="w-full px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-xs text-white"
-              />
-            </div>
-
-            <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-purple-950/75 border border-yellow-500/25 text-xs text-purple-100 cursor-pointer">
-              <span>
-                <b className="text-yellow-200 block">Mostrar escudo automático</b>
-                Desactívalo si tus 3 fondos ya traen su propio escudo/arte arriba.
-              </span>
-              <input
-                type="checkbox"
-                checked={form.media.invitacionMostrarEscudo !== false}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    media: { ...form.media, invitacionMostrarEscudo: e.target.checked },
-                  })
-                }
-                className="accent-yellow-400 w-4 h-4 shrink-0"
-              />
+          <div className="pt-3 border-t border-yellow-500/20">
+            <label className="text-xs font-semibold text-yellow-200 block mb-1.5">
+              Link web oficial que se envía por WhatsApp
             </label>
-
-            <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-purple-950/75 border border-yellow-500/25 text-xs text-purple-100 cursor-pointer">
-              <span>
-                <b className="text-yellow-200 block">Cajas oscuras tras el texto</b>
-                Mejora la legibilidad del invitado, mensaje y pasaje de fe.
-              </span>
-              <input
-                type="checkbox"
-                checked={form.media.invitacionMostrarCajas !== false}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    media: { ...form.media, invitacionMostrarCajas: e.target.checked },
-                  })
-                }
-                className="accent-yellow-400 w-4 h-4 shrink-0"
-              />
-            </label>
+            <input
+              type="text"
+              value={form.media.invitacionWebUrl || 'https://cofradiaburgos.vercel.app'}
+              onChange={(e) =>
+                updateForm({
+                  ...form,
+                  media: { ...form.media, invitacionWebUrl: e.target.value },
+                })
+              }
+              placeholder="https://cofradiaburgos.vercel.app"
+              className="w-full max-w-md px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-xs text-white"
+            />
           </div>
         </div>
       )}
@@ -1228,6 +1450,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
               className="sm:col-span-3 px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
             />
             <button
+              type="button"
               onClick={agregarDanzante}
               className="sm:col-span-2 btn-dorado px-4 py-2 rounded-lg text-xs uppercase flex items-center justify-center gap-1.5"
             >
@@ -1266,6 +1489,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   className="sm:col-span-3 px-2.5 py-1.5 rounded-lg bg-purple-900/60 border border-yellow-500/20 text-xs text-purple-100"
                 />
                 <button
+                  type="button"
                   onClick={() => eliminarDanzante(d.id)}
                   className="sm:col-span-1 p-1.5 text-rose-300 hover:bg-rose-500/20 rounded-lg justify-self-end"
                   title="Eliminar"
@@ -1319,6 +1543,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
               className="sm:col-span-4 px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
             />
             <button
+              type="button"
               onClick={agregarMayordomo}
               className="sm:col-span-2 btn-dorado px-4 py-2 rounded-lg text-xs uppercase flex items-center justify-center gap-1"
             >
@@ -1341,6 +1566,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   {m.detalle && <p className="text-xs text-purple-200/70 mt-0.5">{m.detalle}</p>}
                 </div>
                 <button
+                  type="button"
                   onClick={() => eliminarMayordomo(m.id)}
                   className="p-1.5 text-rose-300 hover:bg-rose-500/20 rounded-lg shrink-0"
                 >
@@ -1364,6 +1590,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
             <div className="flex flex-wrap gap-2">
               {(form.programaDias || []).map((d, idx) => (
                 <button
+                  type="button"
                   key={d.id || idx}
                   onClick={() => setDiaProgramaIdx(idx)}
                   className={
@@ -1402,6 +1629,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
               className="sm:col-span-3 px-3 py-2 rounded-lg bg-purple-950/90 border border-yellow-500/30 text-sm"
             />
             <button
+              type="button"
               onClick={agregarActividadDia}
               className="sm:col-span-2 btn-dorado px-4 py-2 rounded-lg text-xs uppercase flex items-center justify-center gap-1"
             >
@@ -1422,6 +1650,7 @@ export default function AdminPanelView({ data, cloudStatus, onSave, onReset }) {
                   <p className="text-xs text-purple-200/75">{a.lugar}</p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => eliminarActividadDia(idx)}
                   className="p-1.5 text-rose-300 hover:bg-rose-500/20 rounded-lg shrink-0"
                 >

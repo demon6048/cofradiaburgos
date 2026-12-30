@@ -10,7 +10,7 @@ export const DEFAULT_CUADRILLA_CONFIG = {
   fechaInicioBaile: '2027-01-05T16:00:00',
   lema: 'Fe, tradición y elegancia en honor al Niño Jesús "Rey Burguitos"',
   whatsapp: '51900000000',
-  adminPin: '2027',
+  adminPin: '@burgos2027@',
 
   creador: {
     nombre: 'J. Vizcarra',
